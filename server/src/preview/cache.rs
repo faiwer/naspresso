@@ -9,7 +9,10 @@ use std::{
 };
 
 use crypto::ContentError;
-use media::preview::{PreviewError, PreviewSize, Rendered, render, render_reader};
+use media::preview::{
+    Peek, PreviewError, PreviewSize, Rendered, classify_peek_file, classify_peek_reader, render,
+    render_box_file, render_box_reader, render_reader,
+};
 use thiserror::Error;
 use tokio::{
     io::AsyncReadExt,
@@ -18,6 +21,14 @@ use tokio::{
 
 use super::bundle::{self, BundledAvif};
 use crate::cancel::{Cancel, Cancelled};
+
+/// A peek: the source file, or an AVIF fitted in the requested box.
+pub enum Peeked {
+    /// The source bytes, with this content type.
+    Original { mime: &'static str },
+    /// An AVIF fitted in the box. Nothing was written to the preview cache.
+    Avif(Vec<u8>),
+}
 
 /// A preview, from the cache or just made.
 pub enum Preview {
@@ -87,6 +98,38 @@ impl PreviewCache {
             slots: Arc::new(Semaphore::new(workers.get())),
             rendering: Mutex::default(),
         }
+    }
+
+    /// The original file, or an AVIF fitted in `width`×`height`. Nothing is
+    /// cached. `npe` decrypts an `.npe` source. Runs immediately: the client
+    /// is waiting on this image, unlike a list thumbnail.
+    pub async fn peek(
+        &self,
+        source: &Path,
+        width: u32,
+        height: u32,
+        npe: Option<&OpenNpe>,
+    ) -> Result<Peeked, PreviewCacheError> {
+        let path = source.to_path_buf();
+        let key = get_npe_key(npe);
+        let choice = tokio::task::spawn_blocking({
+            let path = path.clone();
+            let sealed = key.clone();
+            move || classify_peek_at(&path, width, height, sealed)
+        })
+        .await
+        .map_err(io::Error::other)??;
+        if let Peek::Original { mime } = choice {
+            return Ok(Peeked::Original { mime });
+        }
+
+        let (quality, speed) = (self.quality, self.speed);
+        let avif = tokio::task::spawn_blocking(move || {
+            render_at(&path, width, height, quality, speed, key)
+        })
+        .await
+        .map_err(io::Error::other)??;
+        Ok(Peeked::Avif(avif))
     }
 
     /// The `size` preview of `source`, a file under `STORAGE` whose current
@@ -262,6 +305,43 @@ async fn read_encrypted(
     };
 
     Ok(Some(plain))
+}
+
+fn get_npe_key(npe: Option<&OpenNpe>) -> Option<(::crypto::Key, String)> {
+    npe.map(|open| (open.key.clone(), open.decrypted_name.clone()))
+}
+
+fn classify_peek_at(
+    path: &Path,
+    width: u32,
+    height: u32,
+    npe: Option<(::crypto::Key, String)>,
+) -> Result<Peek, PreviewCacheError> {
+    if let Some((key, name)) = npe {
+        let file = open_source(path)?;
+        let reader = ::crypto::ContentFile::open(&key, file).map_err(sealed_err)?;
+        classify_peek_reader(Path::new(&name), reader, width, height).map_err(sealed_io_err)
+    } else {
+        classify_peek_file(path, width, height).map_err(PreviewCacheError::from)
+    }
+}
+
+fn render_at(
+    path: &Path,
+    width: u32,
+    height: u32,
+    quality: f32,
+    speed: u8,
+    npe: Option<(::crypto::Key, String)>,
+) -> Result<Vec<u8>, PreviewCacheError> {
+    if let Some((key, name)) = npe {
+        let file = open_source(path)?;
+        let reader = ::crypto::ContentFile::open(&key, file).map_err(sealed_err)?;
+        render_box_reader(Path::new(&name), reader, width, height, quality, speed)
+            .map_err(sealed_io_err)
+    } else {
+        render_box_file(path, width, height, quality, speed).map_err(PreviewCacheError::from)
+    }
 }
 
 fn render_npe(
@@ -461,6 +541,48 @@ mod tests {
         };
         assert!(matches!(wrong, PreviewCacheError::Decrypt));
         assert_eq!(std::fs::read(&bundle).unwrap(), stored);
+    }
+
+    #[tokio::test]
+    async fn a_small_npe_peeks_as_the_plaintext() {
+        let tmp = Temp::new();
+        let storage = tmp.0.join("storage");
+        std::fs::create_dir_all(&storage).unwrap();
+
+        let key = contents_key(4);
+        let disk = ::crypto::encrypt_filename(&key, "dot.png").unwrap();
+        let source = storage.join(&disk);
+        let mut plain = Cursor::new(hex(PNG));
+        let mut encrypted = Vec::new();
+        ::crypto::encrypt_content(&key, &mut plain, &mut encrypted).unwrap();
+        std::fs::write(&source, encrypted).unwrap();
+
+        let cache = PreviewCache::new(
+            storage,
+            &tmp.0.join("cache"),
+            40.0,
+            10,
+            NonZeroUsize::new(1).unwrap(),
+        );
+        let open = OpenNpe {
+            key: key.clone(),
+            decrypted_name: "dot.png".to_owned(),
+        };
+        let peeked = cache.peek(&source, 64, 64, Some(&open)).await.unwrap();
+        assert!(matches!(peeked, Peeked::Original { mime: "image/png" }));
+
+        let wrong = cache
+            .peek(
+                &source,
+                64,
+                64,
+                Some(&OpenNpe {
+                    key: contents_key(9),
+                    decrypted_name: "dot.png".to_owned(),
+                }),
+            )
+            .await;
+        assert!(matches!(wrong, Err(PreviewCacheError::Decrypt)));
     }
 
     fn hex(text: &str) -> Vec<u8> {

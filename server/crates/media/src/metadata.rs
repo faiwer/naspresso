@@ -19,11 +19,11 @@ pub struct ImageMetadata {
 #[serde(rename_all = "snake_case")]
 pub enum Hdr {
     None = 0,
-    /// Maybe HDR, but finding out costs more than reading headers: a JPEG XL
-    /// that packs a JPEG, whose gain map would be inside the packed data.
+    /// Headers did not settle HDR. Packed JXL (a gain map would be inside the
+    /// JPEG); Apple HEIC aux (headroom is in MakerNote). Resize opens the rest.
     Unknown = 1,
-    /// An SDR image plus a gain map to brighten it on HDR displays: Ultra HDR,
-    /// ISO 21496-1 or Apple's.
+    /// An SDR image plus a gain map: Ultra HDR, ISO 21496-1, or Apple's when
+    /// the `tmap` item is in the headers.
     GainMap = 2,
     /// The PQ transfer function (SMPTE ST 2084).
     Pq = 3,

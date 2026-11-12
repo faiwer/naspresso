@@ -9,8 +9,14 @@ pub enum PreviewError {
     #[error("preview size must be 128, 256 or 512, got {0}")]
     InvalidSize(u32),
 
+    #[error("width and height must be at least 1")]
+    ZeroSide,
+
     #[error("can't make a preview of {0}")]
     UnsupportedFormat(&'static str),
+
+    #[error("can't peek an animated image")]
+    Animated,
 
     #[error("previews of this kind of HDR image aren't supported yet")]
     HdrUnsupported,

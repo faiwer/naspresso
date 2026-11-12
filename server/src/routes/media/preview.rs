@@ -58,7 +58,7 @@ pub async fn preview(
 
 /// The vault key and decrypted name when `file` ends in `.npe`.
 /// Any other file is `None`. A locked `.npe` is an error.
-fn open_if_npe(
+pub(super) fn open_if_npe(
     file: &str,
     headers: &HeaderMap,
     secret: &[u8; 32],
@@ -77,7 +77,7 @@ fn open_if_npe(
     }))
 }
 
-fn cache_control(npe: bool) -> CacheControl {
+pub(super) fn cache_control(npe: bool) -> CacheControl {
     if npe {
         CacheControl::Private {
             max_age: u64::try_from(COOKIE_MAX_AGE).unwrap_or(0),

@@ -1,6 +1,10 @@
 //! HEIF and AVIF: size, rotation and HDR kind from the `meta` box, which is
 //! read whole; whether it's a sequence from the `ftyp` brands. The boxes before
 //! it are skipped. Encoders put `meta` near the start.
+//!
+//! An ISO `tmap` item is [`Hdr::GainMap`]. Apple's older `hdrgainmap` aux is
+//! [`Hdr::Unknown`]: usable headroom lives in MakerNote, not in `meta`. Too
+//! expensive to check in quick probe.
 
 use std::io::{self, BufReader, Read, Seek};
 
@@ -75,7 +79,7 @@ fn box_header(reader: &mut impl Read) -> io::Result<(BoxType, u64)> {
 
 fn parse_meta(meta: &[u8]) -> Option<ImageMetadata> {
     let mut primary = None;
-    let mut gain_map = false;
+    let mut tone_map = false;
     let mut properties = Vec::new();
     let mut associations = Vec::new();
 
@@ -83,7 +87,7 @@ fn parse_meta(meta: &[u8]) -> Option<ImageMetadata> {
     for (kind, body) in boxes(meta.get(4..)?) {
         match &kind {
             b"pitm" => primary = parse_pitm(body),
-            b"iinf" => gain_map |= has_tone_map_item(body),
+            b"iinf" => tone_map |= has_tone_map_item(body),
             b"iprp" => {
                 for (kind, body) in boxes(body) {
                     match &kind {
@@ -96,8 +100,8 @@ fn parse_meta(meta: &[u8]) -> Option<ImageMetadata> {
             _ => {}
         }
     }
-    // Apple marks its gain map as an auxiliary image.
-    gain_map |= properties
+    // Apple marks its gain map as an auxiliary image. Headroom is in Exif.
+    let apple_gain_map = properties
         .iter()
         .any(|(kind, body)| kind == b"auxC" && contains(body, b"hdrgainmap"));
 
@@ -139,9 +143,11 @@ fn parse_meta(meta: &[u8]) -> Option<ImageMetadata> {
             }
         })
         .map_or(Hdr::None, hdr_from_transfer);
-    // An HDR base image's gain map is only for SDR displays.
+    // An HDR base image's gain map is only for SDR displays. `tmap` is enough
+    // for [`Hdr::GainMap`]; Apple aux without it needs Exif, so Unknown.
     let hdr = match hdr {
-        Hdr::None if gain_map => Hdr::GainMap,
+        Hdr::None if tone_map => Hdr::GainMap,
+        Hdr::None if apple_gain_map => Hdr::Unknown,
         hdr => hdr,
     };
 
@@ -416,10 +422,18 @@ mod tests {
     }
 
     #[test]
-    fn an_apple_gain_map_auxiliary_means_a_gain_map() {
+    fn an_apple_gain_map_auxiliary_is_unknown_until_exif() {
         let aux = full(b"auxC", 0, 0, b"urn:com:apple:photo:2020:aux:hdrgainmap\0");
         let mut fixture = Fixture::avif(vec![ispe(8, 8), aux]);
         fixture.primary_properties = vec![1];
+        assert_eq!(probe(fixture).hdr, Hdr::Unknown);
+    }
+
+    #[test]
+    fn a_tone_map_item_outranks_an_apple_auxiliary() {
+        let aux = full(b"auxC", 0, 0, b"urn:com:apple:photo:2020:aux:hdrgainmap\0");
+        let mut fixture = Fixture::avif(vec![ispe(8, 8), nclx(13), aux]);
+        fixture.items.push(infe(2, b"tmap"));
         assert_eq!(probe(fixture).hdr, Hdr::GainMap);
     }
 

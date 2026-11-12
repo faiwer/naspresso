@@ -177,12 +177,12 @@ impl From<StorageError> for AppError {
 impl From<PreviewError> for AppError {
     fn from(err: PreviewError) -> Self {
         match err {
-            PreviewError::InvalidSize(_) => {
+            PreviewError::InvalidSize(_) | PreviewError::ZeroSide => {
                 AppError::bad_request(ClientErrorCode::InvalidSize, err.to_string())
             }
-            PreviewError::UnsupportedFormat(_) | PreviewError::Decode(_) => {
-                AppError::UnsupportedMediaType(err.to_string())
-            }
+            PreviewError::UnsupportedFormat(_)
+            | PreviewError::Decode(_)
+            | PreviewError::Animated => AppError::UnsupportedMediaType(err.to_string()),
             PreviewError::HdrUnsupported => AppError::NotImplemented(err.to_string()),
             PreviewError::Encode(_) => AppError::Internal(anyhow::anyhow!(err)),
             PreviewError::Io(e) => AppError::Internal(e.into()),

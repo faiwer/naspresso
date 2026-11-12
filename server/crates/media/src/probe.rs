@@ -129,7 +129,7 @@ fn read_image<R: Read + Seek>(reader: &mut BufReader<R>, mime: &str) -> io::Resu
     match mime {
         "image/jpeg" => jpeg::probe::read(reader),
         "image/png" => png::probe::read(reader),
-        "image/avif" | "image/heif" => heif::probe::read(reader),
+        "image/avif" | "image/heif" | "image/heic" => heif::probe::read(reader),
         "image/jxl" => jxl::probe::read(reader),
         // GIF, WebP, BMP and TIFF: size, orientation and animation; HDR isn't detected
         _ => {
