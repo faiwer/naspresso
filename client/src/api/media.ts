@@ -8,6 +8,17 @@ import { buildApiUrl, encodePath } from "./core";
 export const getPreviewUrl = (file: string, size: PreviewSize): string =>
   buildApiUrl(`/media/preview/${size}/${encodePath(file)}`);
 
+/**
+ * Return the URL of `GET /media/peek/{width}/{height}/…`: the image fitted in
+ * that box, or the original bytes when peek would not shrink it. Never
+ * upscaled.
+ */
+export const getPeekImageURL = (
+  file: string,
+  width: number,
+  height: number,
+): string => buildApiUrl(`/media/peek/${width}/${height}/${encodePath(file)}`);
+
 export type PreviewSize = 128 | 256 | 512;
 
 /** Every preview of an image, as `<Image srcSet>`. */

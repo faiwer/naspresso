@@ -1,10 +1,10 @@
 import clsx from "clsx";
 import { useLayoutEffect, useRef } from "react";
 
-import { getEntryFileUrl } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
 import type { FrameSide } from "./frameEnabled";
 import { SETTLE_MS } from "./swipe/gesture";
+import { useResizeImage } from "./useResizeImage";
 
 import styles from "./PreviewFrame.module.css";
 
@@ -44,6 +44,8 @@ export const PreviewFrame = ({
     }
   }, [enabled, onLoad]);
 
+  const imageSrc = useResizeImage({ segments, file, width, height, enabled });
+
   return (
     <div
       className={clsx(styles.frame, styles[side])}
@@ -53,7 +55,7 @@ export const PreviewFrame = ({
         ...frameShift(side, shift, settling),
       }}
     >
-      {enabled && (
+      {enabled && imageSrc && (
         <img
           ref={imageRef}
           className={styles.image}
@@ -63,7 +65,7 @@ export const PreviewFrame = ({
             // Force early decoding to avoid layout thrashing when the swipe starts.
             imageRef.current!.decode();
           }}
-          src={getEntryFileUrl(segments, file, file.originalName != null)}
+          src={imageSrc}
           alt={file.name}
           draggable={false}
         />

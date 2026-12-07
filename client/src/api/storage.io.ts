@@ -14,9 +14,9 @@ export const StorageDirIo = StorageEntryBaseIo.extend({
 
 /**
  * How an image carries high dynamic range: `gain_map` is an SDR image plus a
- * gain map (Ultra HDR, ISO 21496-1, Apple); `pq` and `hlg` are HDR transfer
- * functions; `unknown` may be any of these, as headers alone don't tell (a JPEG
- * XL that packs a JPEG).
+ * gain map (Ultra HDR, ISO 21496-1, Apple with a `tmap` item); `pq` and `hlg`
+ * are HDR transfer functions; `unknown` means headers did not settle it (a JPEG
+ * XL that packs a JPEG, or an Apple HEIC whose headroom is in MakerNote).
  */
 export const HdrIo = z.enum(["none", "unknown", "gain_map", "pq", "hlg"]);
 
