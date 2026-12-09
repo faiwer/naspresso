@@ -1,0 +1,75 @@
+import { DRAG_THRESHOLD_PX } from "../swipe/gesture";
+import {
+  clampPan,
+  getPanLimit,
+  type Pan,
+  type Size,
+  type ZoomPan,
+} from "./zoom";
+
+export type PanDrag = {
+  kind: "pan";
+  pointerId: number;
+  origin: Pan;
+  x: number;
+  y: number;
+  /** The finger already passed the drag threshold, so the picture follows immediately. */
+  live: boolean;
+};
+
+export const startPanGesture = (
+  event: PointerEvent,
+  pan: Pan,
+  live: boolean,
+): PanDrag => ({
+  kind: "pan",
+  pointerId: event.pointerId,
+  origin: pan,
+  x: event.clientX,
+  y: event.clientY,
+  live,
+});
+
+/** The zoom after this move. `null` until the finger passes the drag threshold. */
+export const calcPanBy = (
+  drag: PanDrag,
+  event: PointerEvent,
+  scale: number,
+  fitted: Size,
+  viewport: Size,
+): ZoomPan | null => {
+  const dx = event.clientX - drag.x;
+  const dy = event.clientY - drag.y;
+
+  // Give a swipe gesture a chance to start.
+  if (!drag.live && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return null;
+
+  return {
+    scale,
+    pan: clampPan(
+      { x: drag.origin.x + dx, y: drag.origin.y + dy },
+      getPanLimit(fitted, viewport, scale),
+    ),
+  };
+};
+
+/** A pinch that loses a finger keeps panning when the picture is still zoomed. */
+export const gestureAfterLift = (
+  kind: "pan" | "pinch",
+  remaining: PointerEvent[],
+  zoom: ZoomPan,
+): PanDrag | null => {
+  const [finger] = remaining;
+  if (
+    kind !== "pinch" ||
+    // Pan gesture is available only when the picture is zoomed.
+    zoom.scale <= 1 ||
+    // No finger left.
+    !finger
+  ) {
+    return null;
+  }
+
+  // Start a pan gesture if possible.
+  return startPanGesture(finger, zoom.pan, true);
+};

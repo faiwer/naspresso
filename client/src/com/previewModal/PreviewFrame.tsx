@@ -15,11 +15,17 @@ type PreviewFrameProps = {
   side: FrameSide;
   /** Extra x shift so a neighbor of a different width lands centered. */
   shift: number;
-  settling: boolean;
+  swipeReleasing: boolean;
   width: number;
   height: number;
   /** Fires once the image has downloaded, including from cache. */
   onLoad?: () => void;
+  /** Replaces the center frame's CSS centering while the picture is zoomed. */
+  zoomPanTransform?: string | null;
+  onPointerDown?: (event: PointerEvent) => void;
+  onPointerMove?: (event: PointerEvent) => void;
+  onPointerUp?: (event: PointerEvent) => void;
+  onPointerCancel?: (event: PointerEvent) => void;
 };
 
 /** One image slot. The picture is requested only while `enabled`. */
@@ -29,10 +35,15 @@ export const PreviewFrame = ({
   enabled,
   side,
   shift,
-  settling,
+  swipeReleasing,
   width,
   height,
   onLoad,
+  zoomPanTransform,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
 }: PreviewFrameProps) => {
   const imageRef = useRef<HTMLImageElement>(null);
 
@@ -49,10 +60,15 @@ export const PreviewFrame = ({
   return (
     <div
       className={clsx(styles.frame, styles[side])}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
       style={{
         width,
         height,
-        ...frameShift(side, shift, settling),
+        ...frameShift(side, shift, swipeReleasing),
+        ...(zoomPanTransform ? { transform: zoomPanTransform } : null),
       }}
     >
       {enabled && imageSrc && (

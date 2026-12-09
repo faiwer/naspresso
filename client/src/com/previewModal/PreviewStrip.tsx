@@ -5,6 +5,7 @@ import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import { fittedSize } from "./fittedSize";
 import { isFrameEnabled, type FrameSide } from "./frameEnabled";
+import { usePreviewPan } from "./pan/usePreviewPan";
 import { PreviewFrame } from "./PreviewFrame";
 import {
   neighborShift,
@@ -19,14 +20,18 @@ type PreviewStripProps = {
   files: StorageFile[];
   pos: number;
   segments: string[];
-  viewport: { width: number; height: number };
+  viewport: { element: HTMLElement; width: number; height: number };
   translateX: number;
-  settling: boolean;
+  swipeReleasing: boolean;
   promoted: FrameSide | null;
   downloaded: SideDownloaded;
   onDownloaded: (side: keyof SideDownloaded) => void;
   /** The settle animation finished, or the transform never changed. */
   onSettled: () => void;
+  /** Drops a swipe that has not passed the drag threshold. False once that swipe owns it. */
+  cancelPendingSwipe: () => boolean;
+  /** True while the center picture is zoomed. */
+  isZoomedRef: { current: boolean };
 };
 
 /** The current image and the neighbors flush with the viewport edges. */
@@ -36,17 +41,29 @@ export const PreviewStrip = ({
   segments,
   viewport,
   translateX,
-  settling,
+  swipeReleasing,
   promoted,
   downloaded,
   onDownloaded,
   onSettled,
+  cancelPendingSwipe,
+  isZoomedRef,
 }: PreviewStripProps) => {
   const centerFile = nullthrows(files[pos]);
   const leftFile = files[pos - 1] ?? null;
   const rightFile = files[pos + 1] ?? null;
 
-  const centerBox = fittedBox(centerFile, viewport);
+  const centerImage = nullthrows(centerFile.image);
+  const centerBox = fittedSize(centerImage, viewport);
+  const pan = usePreviewPan({
+    pos,
+    swipeReleasing,
+    fitted: centerBox,
+    natural: centerImage,
+    viewport,
+    cancelPendingSwipe,
+    isZoomedRef,
+  });
   const leftBox = leftFile ? nullthrows(fittedBox(leftFile, viewport)) : null;
   const rightBox = rightFile
     ? nullthrows(fittedBox(rightFile, viewport))
@@ -80,7 +97,7 @@ export const PreviewStrip = ({
 
   const trackRef = useRef<HTMLDivElement>(null);
   useAsyncEffect(() => {
-    if (settling && !hasRunningTransform(nullthrows(trackRef.current))) {
+    if (swipeReleasing && !hasRunningTransform(nullthrows(trackRef.current))) {
       // Normally, the browser would fire `onTransitionEnd` when the animation
       // ends. But when the animation is not running, we need to manually call
       // `onSettled`. How can it happen? Accidentally, e.g. when `translateX`
@@ -88,7 +105,7 @@ export const PreviewStrip = ({
       // zero animation.
       onSettled();
     }
-  }, [settling]);
+  }, [swipeReleasing]);
 
   return (
     <div
@@ -104,7 +121,7 @@ export const PreviewStrip = ({
       }}
       style={{
         transform: `translateX(${translateX}px)`,
-        ...(settling
+        ...(swipeReleasing
           ? { transition: `transform ${SETTLE_MS}ms ease-out` }
           : null),
       }}
@@ -116,7 +133,7 @@ export const PreviewStrip = ({
           segments={segments}
           side="left"
           shift={leftShift}
-          settling={settling}
+          swipeReleasing={swipeReleasing}
           enabled={isFrameEnabled(
             "left",
             promoted,
@@ -133,9 +150,14 @@ export const PreviewStrip = ({
         segments={segments}
         side="center"
         shift={0}
-        settling={settling}
+        swipeReleasing={swipeReleasing}
         enabled
         onLoad={markCenter}
+        zoomPanTransform={pan.transform}
+        onPointerDown={pan.onPointerDown}
+        onPointerMove={pan.onPointerMove}
+        onPointerUp={pan.onPointerUp}
+        onPointerCancel={pan.onPointerCancel}
         {...centerBox}
       />
       {rightFile && (
@@ -145,7 +167,7 @@ export const PreviewStrip = ({
           segments={segments}
           side="right"
           shift={rightShift}
-          settling={settling}
+          swipeReleasing={swipeReleasing}
           enabled={isFrameEnabled("right", promoted, downloaded, true)}
           onLoad={markRight}
           {...nullthrows(rightBox)}

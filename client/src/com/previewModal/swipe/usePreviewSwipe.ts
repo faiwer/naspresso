@@ -16,6 +16,7 @@ export const usePreviewSwipe = (
   pos: number,
   setPos: (pos: number) => void,
   viewport: Viewport | null,
+  isZoomedRef: { current: boolean },
 ) => {
   const [motion, setMotion] = useState(initialMotion);
 
@@ -24,6 +25,7 @@ export const usePreviewSwipe = (
     pos,
     viewport,
     settling: motion.settling,
+    isZoomedRef,
     setMotion,
   });
 

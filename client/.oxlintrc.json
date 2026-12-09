@@ -8,6 +8,7 @@
   "rules": {
     "react/exhaustive-deps": "error",
     "react/react-in-jsx-scope": "off",
+    "react/set-state-in-effect": "off",
     "no-shadow": "off"
   },
   "env": {

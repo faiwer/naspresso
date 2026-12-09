@@ -1,5 +1,5 @@
 /** Finger travel that counts as a drag rather than a tap, in pixels. */
-export const DRAG_SLOP_PX = 8;
+export const DRAG_THRESHOLD_PX = 8;
 
 /** A slow finger commits after this fraction of the way to the neighbor. */
 export const SNAP_FRACTION = 0.1;

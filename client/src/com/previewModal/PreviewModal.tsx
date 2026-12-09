@@ -26,7 +26,14 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [pos, setPos] = useState(session.pos);
-  const swipe = usePreviewSwipe(session.files, pos, setPos, viewport);
+  const zoomedRef = useRef(false);
+  const swipe = usePreviewSwipe(
+    session.files,
+    pos,
+    setPos,
+    viewport,
+    zoomedRef,
+  );
   const file = nullthrows(session.files[pos]);
 
   useLayoutEffect(() => {
@@ -73,7 +80,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
       onPointerMove={swipe.onPointerMove}
       onPointerUp={swipe.onPointerUp}
       onPointerCancel={swipe.onPointerCancel}
-      onContextmenu={(event) => event.preventDefault()}
+      onContextMenu={(event) => event.preventDefault()}
     >
       <div
         ref={useStableCallback((element) =>
@@ -101,11 +108,13 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
             segments={session.segments}
             viewport={viewport}
             translateX={swipe.translateX}
-            settling={swipe.settling}
+            swipeReleasing={swipe.settling}
             promoted={swipe.promoted}
             downloaded={swipe.downloaded}
             onDownloaded={swipe.markDownloaded}
             onSettled={swipe.onSettled}
+            cancelPendingSwipe={swipe.cancelPending}
+            isZoomedRef={zoomedRef}
           />
         )}
       </div>

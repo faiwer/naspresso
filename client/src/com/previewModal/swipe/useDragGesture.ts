@@ -16,6 +16,8 @@ type UseDragGestureArgs = {
   pos: number;
   viewport: Viewport | null;
   settling: boolean;
+  /** True while the center picture is zoomed, so a touch must not swipe. */
+  isZoomedRef: { current: boolean };
   setMotion: (update: (motion: Motion) => Motion) => void;
 };
 
@@ -25,12 +27,15 @@ export const useDragGesture = ({
   pos,
   viewport,
   settling,
+  isZoomedRef,
   setMotion,
 }: UseDragGestureArgs) => {
   const dragRef = useRef<Drag | null>(null);
 
   const onPointerDown = (event: PointerEvent) => {
     if (
+      // A zoomed picture pans instead.
+      isZoomedRef.current ||
       // No mouse-swipe gesture.
       event.pointerType !== "touch" ||
       // No swipes during the release animation.
@@ -59,7 +64,7 @@ export const useDragGesture = ({
     const sample = sampleDrag(drag, event);
     dragRef.current = sample.drag;
 
-    if (!sample.drag.pastSlop) {
+    if (!sample.drag.pastThreshold) {
       return;
     }
 
@@ -90,7 +95,7 @@ export const useDragGesture = ({
 
     dragRef.current = null; // Stop dragging.
 
-    if (!drag.pastSlop || viewport == null) {
+    if (!drag.pastThreshold || viewport == null) {
       return; // The movement was too short to be a real drag.
     }
 
@@ -114,10 +119,28 @@ export const useDragGesture = ({
     }));
   };
 
+  /** Drops a swipe that has not passed the drag threshold. False once that
+   * swipe gesture passed the drag threshold. */
+  const cancelPending = (): boolean => {
+    const drag = dragRef.current;
+
+    // No drag in progress.
+    if (drag == null) return true;
+
+    // The swipe gesture passed the drag threshold. No pinch gesture is possible.
+    if (drag.pastThreshold) return false;
+
+    // The swipe threshold is not passed, cancel the swipe gesture to be able to
+    // start a pinch gesture.
+    dragRef.current = null;
+    return true;
+  };
+
   return {
     onPointerDown,
     onPointerMove,
     onPointerUp,
     onPointerCancel: onPointerUp,
+    cancelPending,
   };
 };

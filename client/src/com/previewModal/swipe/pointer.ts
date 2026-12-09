@@ -1,4 +1,4 @@
-import { DRAG_SLOP_PX } from "./gesture";
+import { DRAG_THRESHOLD_PX } from "./gesture";
 
 export type Drag = {
   /** Touch this drag follows. Other pointers are ignored. */
@@ -11,8 +11,8 @@ export type Drag = {
   lastT: number;
   /** Horizontal speed in pixels per millisecond. Positive moves toward the previous image. */
   velocityX: number;
-  /** The finger has moved at least {@link DRAG_SLOP_PX}, so this is a drag. */
-  pastSlop: boolean;
+  /** The finger has moved at least {@link DRAG_THRESHOLD_PX}, so this is a drag. */
+  pastThreshold: boolean;
 };
 
 export const startDrag = (event: PointerEvent): Drag => ({
@@ -21,7 +21,7 @@ export const startDrag = (event: PointerEvent): Drag => ({
   lastX: event.clientX,
   lastT: event.timeStamp,
   velocityX: 0,
-  pastSlop: false,
+  pastThreshold: false,
 });
 
 /** The latest sample, including travel from the drag's start. */
@@ -38,7 +38,7 @@ export const sampleDrag = (
       lastX: event.clientX,
       lastT: event.timeStamp,
       velocityX: dt > 0 ? (event.clientX - drag.lastX) / dt : drag.velocityX,
-      pastSlop: drag.pastSlop || Math.abs(dx) >= DRAG_SLOP_PX,
+      pastThreshold: drag.pastThreshold || Math.abs(dx) >= DRAG_THRESHOLD_PX,
     },
   };
 };
