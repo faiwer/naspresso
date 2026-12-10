@@ -24,7 +24,7 @@ export const calcPinchBy = (
   pointers: Map<number, PointerEvent>,
   maxScale: number,
   fitted: Size,
-  viewport: Size & { element: HTMLElement },
+  viewport: Size,
 ): ZoomPan => {
   const [first, second] = [...pointers.values()];
   const firstPoint = pointOf(first);
@@ -39,7 +39,6 @@ export const calcPinchBy = (
     maxScale,
     fitted,
     viewport,
-    viewportCenter(viewport.element),
   );
 };
 
@@ -55,8 +54,3 @@ const getMidpoint = (a: Pan, b: Pan): Pan => ({
 
 const getDistance = (a: Pan, b: Pan): number =>
   Math.hypot(a.x - b.x, a.y - b.y);
-
-const viewportCenter = (element: HTMLElement): Pan => {
-  const rect = element.getBoundingClientRect();
-  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-};

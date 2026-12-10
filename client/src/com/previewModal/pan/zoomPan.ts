@@ -85,13 +85,15 @@ export const pinchZoom = (
   maxScale: number,
   fitted: Size,
   viewport: Size,
-  viewportCenter: Pan,
 ): ZoomPan => {
   const raw =
     start.distance > 0
       ? start.scale * (sample.distance / start.distance)
       : start.scale;
   const scale = clampScale(raw, maxScale);
+  // The viewport fills the window with no margin or padding, so its center
+  // in client pixels is half its size.
+  const viewportCenter = { x: viewport.width / 2, y: viewport.height / 2 };
   const scaled = focalPan(
     start.pan,
     start.scale,

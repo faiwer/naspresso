@@ -90,7 +90,6 @@ describe("pinchZoom", () => {
         8,
         fitted,
         viewport,
-        center,
       ),
     ).toEqual({ scale: 2, pan: { x: -100, y: 0 } });
   });
@@ -103,21 +102,14 @@ describe("pinchZoom", () => {
         8,
         fitted,
         viewport,
-        center,
       ).pan,
     ).toEqual({ x: 50, y: 0 });
   });
 
   it("holds the scale at the ends", () => {
     expect(
-      pinchZoom(
-        start,
-        { midpoint: center, distance: 20 },
-        8,
-        fitted,
-        viewport,
-        center,
-      ).scale,
+      pinchZoom(start, { midpoint: center, distance: 20 }, 8, fitted, viewport)
+        .scale,
     ).toBe(1);
     expect(
       pinchZoom(
@@ -126,7 +118,6 @@ describe("pinchZoom", () => {
         4,
         fitted,
         viewport,
-        center,
       ).scale,
     ).toBe(4);
   });
