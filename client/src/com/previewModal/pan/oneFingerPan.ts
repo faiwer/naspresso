@@ -5,7 +5,7 @@ import {
   type Pan,
   type Size,
   type ZoomPan,
-} from "./zoom";
+} from "./zoomPan";
 
 export type PanDrag = {
   kind: "pan";

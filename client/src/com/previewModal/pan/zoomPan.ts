@@ -15,6 +15,7 @@ export const getMaxScale = (
   // Styles are not yet loaded?
   if (naturalWidth <= 0 || fittedWidth <= 0) return 1;
 
+  // Maximum scale is 2x the natural width.
   return Math.max(1, (2 * naturalWidth) / fittedWidth);
 };
 
@@ -49,6 +50,7 @@ export const clampZoomPan = (
   const scale = clampScale(zoomPan.scale, maxScale);
   return {
     scale,
+    // Disallow panning the picture in a way it opens an extra gap from the edge.
     pan: clampPan(zoomPan.pan, getPanLimit(fitted, viewport, scale)),
   };
 };
@@ -123,6 +125,7 @@ export const getCenterFrameTransform = ({
 
 const axis = (offsetPx: number): string => {
   const px = Math.abs(offsetPx);
+  // -50% is just to center the picture within the viewport.
   return offsetPx < 0 ? `calc(-50% - ${px}px)` : `calc(-50% + ${px}px)`;
 };
 

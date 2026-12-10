@@ -1,4 +1,4 @@
-import { pinchZoom, type Pan, type Size, type ZoomPan } from "./zoom";
+import { pinchZoom, type Pan, type Size, type ZoomPan } from "./zoomPan";
 
 export type PinchDrag = {
   kind: "pinch";

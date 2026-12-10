@@ -7,7 +7,7 @@ import {
   getMaxScale,
   type Size,
   type ZoomPan,
-} from "./zoom";
+} from "./zoomPan";
 
 type UseZoomFrameArgs = {
   pos: number;

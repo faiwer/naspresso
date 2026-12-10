@@ -9,7 +9,7 @@ import {
 } from "./oneFingerPan";
 import { calcPinchBy, startPinchGesture, type PinchDrag } from "./pinch";
 import { useTouchPointers } from "./useTouchPointers";
-import { type Size, type ZoomPan } from "./zoom";
+import { type Size, type ZoomPan } from "./zoomPan";
 
 type UsePanGestureArgs = {
   pos: number;

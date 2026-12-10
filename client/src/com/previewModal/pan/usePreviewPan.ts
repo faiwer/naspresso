@@ -1,6 +1,6 @@
 import { usePanGesture } from "./usePanGesture";
 import { useZoomFrame } from "./useZoomFrame";
-import { type Size } from "./zoom";
+import { type Size } from "./zoomPan";
 
 type UsePreviewPanArgs = {
   pos: number;
