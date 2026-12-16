@@ -1,3 +1,5 @@
+import { rubberBand } from "../rubberBand";
+
 /** Finger travel that counts as a drag rather than a tap, in pixels. */
 export const DRAG_THRESHOLD_PX = 8;
 
@@ -9,9 +11,6 @@ export const FLICK_MS = 150;
 
 /** How long the settle animation takes, in milliseconds. */
 export const SETTLE_MS = 250;
-
-/** Rubber-band resistance. The first pixels move by `1 / this`. */
-export const RUBBER_STIFFNESS = 3;
 
 /**
  * How far the track travels to take the current image fully off screen.
@@ -52,17 +51,6 @@ export const neighborShift = (
   }
   const outward = ((currentWidth - neighborWidth) / 2) * progress;
   return side === "right" ? outward : -outward;
-};
-
-/**
- * Offset while there is nothing to land on. It approaches `size` and never
- * reaches it.
- */
-export const rubberBand = (distance: number, size: number): number => {
-  if (distance <= 0 || size <= 0) {
-    return 0;
-  }
-  return (distance * size) / (distance + RUBBER_STIFFNESS * size);
 };
 
 /**

@@ -16,7 +16,7 @@ type UseDragGestureArgs = {
   pos: number;
   viewport: Viewport | null;
   settling: boolean;
-  /** True while the center picture is zoomed, so a touch must not swipe. */
+  /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
   setMotion: (update: (motion: Motion) => Motion) => void;
 };

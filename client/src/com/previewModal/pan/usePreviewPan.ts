@@ -14,7 +14,7 @@ type UsePreviewPanArgs = {
   /** The natural size of the ORIGINAL picture. */
   natural: Size;
   viewport: Size & { element: HTMLElement };
-  /** True while the picture is past scale `1`, so the swipe can stand down. */
+  /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
 };
 
@@ -41,13 +41,16 @@ export const usePreviewPan = ({
     cancelPendingSwipe,
     zoomPanRef: zoom.zoomPanRef,
     setZoomPan: zoom.setZoomPan,
+    onZoomPanRelease: zoom.onRelease,
+    zoomPanReleasing: zoom.releasing,
     maxScale: zoom.maxScale,
-    fitted,
     viewport,
   });
 
   return {
     transform: zoom.transform,
+    releasing: zoom.releasing,
+    onSettled: zoom.onSettled,
     onPointerDown: gesture.onPointerDown,
     onPointerMove: gesture.onPointerMove,
     onPointerUp: gesture.onPointerUp,

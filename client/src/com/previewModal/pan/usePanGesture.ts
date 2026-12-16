@@ -22,9 +22,11 @@ type UsePanGestureArgs = {
   cancelPendingSwipe: () => boolean;
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
+  /** Springs the stored zoom back inside the legal scale and pan. */
+  onZoomPanRelease: () => void;
+  /** True while the zoom-pan spring is running, so a new touch would jump. */
+  zoomPanReleasing: boolean;
   maxScale: number;
-  /** The size of the picture fitted to the viewport without zooming. */
-  fitted: Size;
   viewport: Size & { element: HTMLElement };
 };
 
@@ -37,8 +39,9 @@ export const usePanGesture = ({
   cancelPendingSwipe,
   zoomPanRef,
   setZoomPan,
+  onZoomPanRelease,
+  zoomPanReleasing,
   maxScale,
-  fitted,
   viewport,
 }: UsePanGestureArgs) => {
   const { pointers, registerTouchDown, registerTouchMove, unregisterTouch } =
@@ -51,7 +54,8 @@ export const usePanGesture = ({
 
   /** Catches pointer down events and starts the appropriate gesture when needed. */
   const onPointerDown = (event: PointerEvent) => {
-    if (swipeReleasing || event.pointerType !== "touch") return;
+    if (zoomPanReleasing || swipeReleasing || event.pointerType !== "touch")
+      return;
 
     // It's the 2nd finger. Enough to start a pinch gesture. If
     // `cancelPendingSwipe` returns `false`, the swipe gesture passed the drag
@@ -91,13 +95,7 @@ export const usePanGesture = ({
       if (event.pointerId !== activeGesture.pointerId) return;
 
       event.stopPropagation();
-      const next = calcPanBy(
-        activeGesture,
-        event,
-        zoomPanRef.current.scale,
-        fitted,
-        viewport,
-      );
+      const next = calcPanBy(activeGesture, event, zoomPanRef.current.scale);
       // !next means the finger has not passed the drag threshold. It still can
       // be a swipe gesture.
       if (next) setZoomPan(next);
@@ -105,9 +103,7 @@ export const usePanGesture = ({
     }
 
     event.stopPropagation();
-    setZoomPan(
-      calcPinchBy(activeGesture, pointers, maxScale, fitted, viewport),
-    );
+    setZoomPan(calcPinchBy(activeGesture, pointers, maxScale, viewport));
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -122,12 +118,21 @@ export const usePanGesture = ({
 
     event.stopPropagation();
 
-    // Start the pan gesture if possible.
+    // Three cases:
+    // - One finger remains after a pinch, scale > 1. Continue as a pan
+    //   using the pinch's last pan. No spring animation.
+    // - One finger remains after a pinch, scale <= 1. End the gesture.
+    // - The last finger is lifted. End the gesture.
     gesture.current = gestureAfterLift(
       activeGesture.kind,
       remaining,
       zoomPanRef.current,
     );
+    if (!gesture.current) {
+      // No active gesture. Swipe becomes available once the picture is
+      // at scale 1 and any spring animation has finished.
+      onZoomPanRelease();
+    }
   };
 
   return {

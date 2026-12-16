@@ -1,3 +1,5 @@
+import { rubberBand } from "../rubberBand";
+
 export type Pan = { x: number; y: number };
 
 export type ZoomPan = {
@@ -19,9 +21,19 @@ export const getMaxScale = (
   return Math.max(1, (2 * naturalWidth) / fittedWidth);
 };
 
-/** Hard clamp. Rubber-banding past the minimum is a later iteration. */
+/** The legal scale. A gesture may rubber past these ends. */
 export const clampScale = (scale: number, maxScale: number): number =>
   Math.min(Math.max(scale, 1), maxScale);
+
+/**
+ * Scale past `1` or `maxScale`, resisted. The extra approaches `1` and never
+ * reaches it.
+ */
+export const rubberScale = (scale: number, maxScale: number): number => {
+  if (scale > maxScale) return maxScale + rubberBand(scale - maxScale, 1);
+  if (scale < 1) return 1 - rubberBand(1 - scale, 1);
+  return scale;
+};
 
 /**
  * How far the picture may slide. `0` when that axis still fits the viewport.
@@ -39,6 +51,12 @@ export const getPanLimit = (
 export const clampPan = (pan: Pan, limit: Pan): Pan => ({
   x: clamp(pan.x, -limit.x, limit.x),
   y: clamp(pan.y, -limit.y, limit.y),
+});
+
+/** Pan past the limit, resisted. Inside the limit the pan is unchanged. */
+export const rubberPan = (pan: Pan, limit: Pan, viewport: Size): Pan => ({
+  x: rubberAxis(pan.x, limit.x, viewport.width),
+  y: rubberAxis(pan.y, limit.y, viewport.height),
 });
 
 export const clampZoomPan = (
@@ -77,52 +95,83 @@ export const focalPan = (
 
 /**
  * Scale and pan for one pinch sample, measured from the moment the second
- * finger landed. The midpoint's travel is applied after the zoom, then clamped.
+ * finger landed. The scale rubbers past the legal ends. The pan stays
+ * unclamped; the frame rubbers it when drawing.
  */
 export const pinchZoom = (
   start: ZoomPan & { midpoint: Pan; distance: number },
   sample: { midpoint: Pan; distance: number },
   maxScale: number,
-  fitted: Size,
   viewport: Size,
 ): ZoomPan => {
-  const raw =
+  const rawScale =
     start.distance > 0
       ? start.scale * (sample.distance / start.distance)
       : start.scale;
-  const scale = clampScale(raw, maxScale);
+  const scale = rubberScale(rawScale, maxScale);
   // The viewport fills the window with no margin or padding, so its center
   // in client pixels is half its size.
   const viewportCenter = { x: viewport.width / 2, y: viewport.height / 2 };
   const scaled = focalPan(
     start.pan,
     start.scale,
-    scale,
+    scale, // rubberized
     start.midpoint,
     viewportCenter,
   );
 
   return {
     scale,
-    pan: clampPan(
-      {
-        x: scaled.x + sample.midpoint.x - start.midpoint.x,
-        y: scaled.y + sample.midpoint.y - start.midpoint.y,
-      },
-      getPanLimit(fitted, viewport, scale),
-    ),
+    // Raw pan state. Unrubberized and unclamped.
+    pan: {
+      x: scaled.x + sample.midpoint.x - start.midpoint.x,
+      y: scaled.y + sample.midpoint.y - start.midpoint.y,
+    },
   };
 };
 
-/** Inline transform for the center frame. `null` leaves the CSS centering in place. */
-export const getCenterFrameTransform = ({
-  scale,
-  pan,
-}: ZoomPan): string | null => {
-  // No transform needed.
-  if (scale === 1 && pan.x === 0 && pan.y === 0) return null;
+/**
+ * Inline CSS-transform value for the center frame. `null` leaves the CSS
+ * centering in place. The center frame handle only the pinch+pan & pan
+ * gestures. It doesn't do anything for the swipe gesture.
+ */
+export const getCenterFrameTransform = (
+  { scale, pan }: ZoomPan,
+  zoomPanReleasing: boolean,
+): string | null => {
+  if (scale === 1 && pan.x === 0 && pan.y === 0) {
+    return zoomPanReleasing
+      ? // Case 1: Zoom < 1. Pan can be anything. The user released the
+        //         pinch+pan gesture. It's not a legal state, so we land the
+        //         spring animation to the rest position.
+        // Case 2: Pan != 0;0, Zoom = 1. The user released the gesture with
+        //         illegal pan values. Land the spring to the rest position.
+        `translate(${axis(0)}, ${axis(0)}) scale(1)`
+      : // No pan and no zoom is set;
+        // The zoom/pan spring is not running.
+        null;
+  }
 
+  // Four scenarios:
+  // 1. Case 4: Scale > 1. The user released the pinch/pan gesture. Either scale
+  //    is bigger than the max scale or/and the pan goes beyound possible
+  //    bounndaries. Thus we show the spring animation. Both scale and pan lands
+  //    to the nearest legal values.
+  // 2. Case 5: Two fingers gesture is ongoing (pinch + pan). Either pan != 0;0
+  //    and/or scale != 1.
+  // 3. Case 6: One finger gesture is ongoing (pan). Pan can be anything, zoom
+  //    is always > 1. Show the intermediate values.
+  // 4. Case 7: There was a pinch/pan gesture that finished with non default
+  //    values. Just keep showing them.
   return `translate(${axis(pan.x)}, ${axis(pan.y)}) scale(${scale})`;
+};
+
+const rubberAxis = (value: number, limit: number, size: number): number => {
+  const overflow = Math.abs(value) - limit;
+  if (overflow <= 0) return value;
+
+  const sign = Math.sign(value);
+  return sign * (limit + rubberBand(overflow, size));
 };
 
 const axis = (offsetPx: number): string => {

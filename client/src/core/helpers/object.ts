@@ -33,6 +33,27 @@ export const isDeepEqual = (a: unknown, b: unknown): boolean => {
   );
 };
 
+/** Deep copy of plain data: primitives, arrays and plain objects. */
+export const cloneDeep = <T>(value: T): T => {
+  if (!value || typeof value !== "object") return value;
+
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneDeep(item)) as T;
+  }
+
+  const prototype = Object.getPrototypeOf(value) as object | null;
+  // A class instance is not plain data.
+  if (prototype !== Object.prototype && prototype !== null) return value;
+
+  const record = value as Record<string, unknown>;
+  const copy = Object.create(prototype) as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    copy[key] = cloneDeep(record[key]);
+  }
+
+  return copy as T;
+};
+
 /** One level of {@link isDeepEqual}: nested values are compared with `Object.is`. */
 export const isShallowEqual = (a: unknown, b: unknown): boolean => {
   if (Object.is(a, b)) {

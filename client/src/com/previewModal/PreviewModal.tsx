@@ -112,7 +112,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
             promoted={swipe.promoted}
             downloaded={swipe.downloaded}
             onDownloaded={swipe.markDownloaded}
-            onSettled={swipe.onSettled}
+            onSwipeSettled={swipe.onSettled}
             cancelPendingSwipe={swipe.cancelPending}
             isZoomedRef={zoomedRef}
           />

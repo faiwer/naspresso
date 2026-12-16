@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { rubberBand } from "../rubberBand";
 import {
   commitTranslate,
   getCommitDelta,
   dragTranslate,
   FLICK_MS,
   neighborShift,
-  rubberBand,
   SNAP_FRACTION,
   getSnapDistance,
 } from "./gesture";

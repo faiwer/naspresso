@@ -23,7 +23,6 @@ export const calcPinchBy = (
   drag: PinchDrag,
   pointers: Map<number, PointerEvent>,
   maxScale: number,
-  fitted: Size,
   viewport: Size,
 ): ZoomPan => {
   const [first, second] = [...pointers.values()];
@@ -37,7 +36,6 @@ export const calcPinchBy = (
       distance: getDistance(firstPoint, secondPoint),
     },
     maxScale,
-    fitted,
     viewport,
   );
 };

@@ -1,9 +1,13 @@
 import clsx from "clsx";
-import { useLayoutEffect, useRef } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 
 import type { StorageFile } from "../../api/storage.io";
 import type { FrameSide } from "./frameEnabled";
-import { SETTLE_MS } from "./swipe/gesture";
 import { useResizeImage } from "./useResizeImage";
 
 import styles from "./PreviewFrame.module.css";
@@ -13,15 +17,15 @@ type PreviewFrameProps = {
   segments: string[];
   enabled: boolean;
   side: FrameSide;
-  /** Extra x shift so a neighbor of a different width lands centered. */
-  shift: number;
-  swipeReleasing: boolean;
   width: number;
   height: number;
   /** Fires once the image has downloaded, including from cache. */
   onLoad?: () => void;
-  /** Replaces the center frame's CSS centering while the picture is zoomed. */
-  zoomPanTransform?: string | null;
+  /** Motion for the active gesture. Empty leaves the CSS placement alone. */
+  style?: CSSProperties;
+  ref?: RefObject<HTMLDivElement | null>;
+  /** The frame's own transform transition finished. */
+  onTransitionEnd?: () => void;
   onPointerDown?: (event: PointerEvent) => void;
   onPointerMove?: (event: PointerEvent) => void;
   onPointerUp?: (event: PointerEvent) => void;
@@ -34,12 +38,12 @@ export const PreviewFrame = ({
   segments,
   enabled,
   side,
-  shift,
-  swipeReleasing,
   width,
   height,
   onLoad,
-  zoomPanTransform,
+  style,
+  ref,
+  onTransitionEnd,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -59,17 +63,22 @@ export const PreviewFrame = ({
 
   return (
     <div
+      ref={ref}
       className={clsx(styles.frame, styles[side])}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      style={{
-        width,
-        height,
-        ...frameShift(side, shift, swipeReleasing),
-        ...(zoomPanTransform ? { transform: zoomPanTransform } : null),
+      onTransitionEnd={(event) => {
+        if (
+          onTransitionEnd &&
+          event.target === event.currentTarget &&
+          event.propertyName === "transform"
+        ) {
+          onTransitionEnd();
+        }
       }}
+      style={{ width, height, ...style }}
     >
       {enabled && imageSrc && (
         <img
@@ -88,34 +97,4 @@ export const PreviewFrame = ({
       )}
     </div>
   );
-};
-
-/**
- * Provide an extra animation in addition to the settle animation. Why? To
- * compensate the discrepancy in width between the current image and the
- * neighbour image. Both animations must be consolidated.
- */
-const frameShift = (
-  side: FrameSide,
-  shift: number,
-  settling: boolean,
-): { transform?: string; left?: string; transition?: string } => {
-  if (side === "center" || (shift === 0 && !settling)) {
-    return {}; // Nothing to compensate for.
-  }
-
-  // The CSS is not identical due to the initial styles.
-  const value =
-    side === "left"
-      ? `translate(calc(-100% + ${shift}px), -50%)`
-      : `calc(100% + ${shift}px)`;
-  const transitionProp = side === "left" ? "transform" : "left";
-
-  return settling
-    ? // The final animation is in place. Compensate it with a transition animation.
-      {
-        [transitionProp]: value,
-        transition: `${transitionProp} ${SETTLE_MS}ms ease-out`,
-      }
-    : { [transitionProp]: value };
 };

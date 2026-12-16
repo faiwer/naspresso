@@ -1,11 +1,5 @@
 import { DRAG_THRESHOLD_PX } from "../swipe/gesture";
-import {
-  clampPan,
-  getPanLimit,
-  type Pan,
-  type Size,
-  type ZoomPan,
-} from "./zoomPan";
+import { type Pan, type ZoomPan } from "./zoomPan";
 
 export type PanDrag = {
   kind: "pan";
@@ -35,8 +29,6 @@ export const calcPanBy = (
   drag: PanDrag,
   event: PointerEvent,
   scale: number,
-  fitted: Size,
-  viewport: Size,
 ): ZoomPan | null => {
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
@@ -45,11 +37,13 @@ export const calcPanBy = (
   if (!drag.live && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return null;
 
   return {
+    // May still exceed maxScale if a pinch continued as a pan.
     scale,
-    pan: clampPan(
-      { x: drag.origin.x + dx, y: drag.origin.y + dy },
-      getPanLimit(fitted, viewport, scale),
-    ),
+    // Raw pan state. Unrubberized and unclamped. Initial pan + finger's displacement.
+    pan: {
+      x: drag.origin.x + dx,
+      y: drag.origin.y + dy,
+    },
   };
 };
 

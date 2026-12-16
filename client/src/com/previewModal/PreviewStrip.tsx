@@ -1,6 +1,7 @@
 import { useRef, useStableCallback } from "react";
 
 import type { StorageFile } from "../../api/storage.io";
+import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import { fittedSize } from "./fittedSize";
@@ -13,6 +14,7 @@ import {
   getSnapDistance,
   type SideDownloaded,
 } from "./swipe/gesture";
+import { useFrameMotion } from "./useFrameMotion";
 
 import styles from "./PreviewModal.module.css";
 
@@ -26,11 +28,11 @@ type PreviewStripProps = {
   promoted: FrameSide | null;
   downloaded: SideDownloaded;
   onDownloaded: (side: keyof SideDownloaded) => void;
-  /** The settle animation finished, or the transform never changed. */
-  onSettled: () => void;
+  /** The swipe settle animation finished, or the transform never changed. */
+  onSwipeSettled: () => void;
   /** Drops a swipe that has not passed the drag threshold. False once that swipe owns it. */
   cancelPendingSwipe: () => boolean;
-  /** True while the center picture is zoomed. */
+  /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
 };
 
@@ -45,7 +47,7 @@ export const PreviewStrip = ({
   promoted,
   downloaded,
   onDownloaded,
-  onSettled,
+  onSwipeSettled,
   cancelPendingSwipe,
   isZoomedRef,
 }: PreviewStripProps) => {
@@ -96,6 +98,24 @@ export const PreviewStrip = ({
   const markRight = useStableCallback(() => onDownloaded("right"));
 
   const trackRef = useRef<HTMLDivElement>(null);
+  const centerFrameRef = useRef<HTMLDivElement>(null);
+  const leftMotionStyle = useFrameMotion({
+    side: "left",
+    shift: leftShift,
+    swipeReleasing,
+  });
+  const centerMotionStyle = useFrameMotion({
+    side: "center",
+    zoomPanTransform: pan.transform,
+    zoomPanReleasing: pan.releasing,
+    onZoomPanSettled: pan.onSettled,
+    frameRef: centerFrameRef,
+  });
+  const rightMotionStyle = useFrameMotion({
+    side: "right",
+    shift: rightShift,
+    swipeReleasing,
+  });
   useAsyncEffect(() => {
     if (swipeReleasing && !hasRunningTransform(nullthrows(trackRef.current))) {
       // Normally, the browser would fire `onTransitionEnd` when the animation
@@ -103,7 +123,7 @@ export const PreviewStrip = ({
       // `onSettled`. How can it happen? Accidentally, e.g. when `translateX`
       // of both steps of the swipe were identical. Zero value change let to
       // zero animation.
-      onSettled();
+      onSwipeSettled();
     }
   }, [swipeReleasing]);
 
@@ -116,7 +136,7 @@ export const PreviewStrip = ({
           event.target === event.currentTarget &&
           event.propertyName === "transform"
         ) {
-          onSettled();
+          onSwipeSettled();
         }
       }}
       style={{
@@ -132,8 +152,7 @@ export const PreviewStrip = ({
           file={leftFile}
           segments={segments}
           side="left"
-          shift={leftShift}
-          swipeReleasing={swipeReleasing}
+          style={leftMotionStyle}
           enabled={isFrameEnabled(
             "left",
             promoted,
@@ -149,11 +168,11 @@ export const PreviewStrip = ({
         file={centerFile}
         segments={segments}
         side="center"
-        shift={0}
-        swipeReleasing={swipeReleasing}
+        style={centerMotionStyle}
+        ref={centerFrameRef}
+        onTransitionEnd={pan.onSettled}
         enabled
         onLoad={markCenter}
-        zoomPanTransform={pan.transform}
         onPointerDown={pan.onPointerDown}
         onPointerMove={pan.onPointerMove}
         onPointerUp={pan.onPointerUp}
@@ -166,8 +185,7 @@ export const PreviewStrip = ({
           file={rightFile}
           segments={segments}
           side="right"
-          shift={rightShift}
-          swipeReleasing={swipeReleasing}
+          style={rightMotionStyle}
           enabled={isFrameEnabled("right", promoted, downloaded, true)}
           onLoad={markRight}
           {...nullthrows(rightBox)}
@@ -181,15 +199,3 @@ const fittedBox = (
   file: StorageFile,
   viewport: { width: number; height: number },
 ) => fittedSize(nullthrows(file.image), viewport);
-
-/** True when a CSS `transform` transition is still in progress on `element`. */
-const hasRunningTransform = (element: Element): boolean =>
-  element
-    .getAnimations()
-    .some(
-      (animation) =>
-        animation instanceof CSSTransition &&
-        animation.transitionProperty === "transform" &&
-        animation.playState !== "finished" &&
-        animation.playState !== "idle",
-    );
