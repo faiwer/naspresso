@@ -26,10 +26,8 @@ export const getSnapDistance = (
  * image. Zero until the track moves, so that neighbor's inner edge stays on the
  * viewport edge.
  *
- * snapDistance is [viewportWidth + currentImage.width] / 2. Basically it means
- * that the image has to be fully off screen to be considered as settled. But
- * due to the difference in width, the neighbour image wouldn't be properly
- * centered at that moment.
+ * A committed swipe moves the current image fully off-screen. If the neighbor
+ * has a different width, it needs an additional offset to finish centered.
  */
 export const neighborShift = (
   translateX: number,
@@ -106,8 +104,7 @@ export const getCommitDelta = (
   const velocityAbs =
     Math.sign(velocityX) === sign
       ? Math.abs(velocityX)
-      : // The shift is big enough to commit, but the latest movement was in the
-        // opposite direction. Ignore the speed.
+      : // Ignore velocity that points back toward the starting position.
         0;
   const score = Math.abs(dx) + velocityAbs * FLICK_MS;
   if (score < snapDistance * SNAP_FRACTION) {

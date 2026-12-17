@@ -70,7 +70,7 @@ export const usePanGesture = ({
     if (count == null) return;
 
     if (count === 1) {
-      // Cannot pan if the picture is smaller than the viewport.
+      // One-finger pan is available only when zoomed in.
       if (zoomPanRef.current.scale <= 1) return;
 
       event.stopPropagation();
