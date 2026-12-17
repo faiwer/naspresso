@@ -1,3 +1,4 @@
+import { RingBuffer } from "../../../core/helpers/RingBuffer";
 import { DRAG_THRESHOLD_PX } from "./gesture";
 
 export type Drag = {
@@ -5,24 +6,22 @@ export type Drag = {
   pointerId: number;
   /** `clientX` where the finger went down. Travel is measured from here. */
   startX: number;
-  /** `clientX` of the previous sample, used for speed. */
-  lastX: number;
-  /** `timeStamp` of the previous sample, in milliseconds. */
-  lastT: number;
-  /** Horizontal speed in pixels per millisecond. Positive moves toward the previous image. */
-  velocityX: number;
+  /** Recent horizontal positions and timestamps used to estimate release velocity. */
+  samples: RingBuffer<Sample>;
   /** The finger has moved at least {@link DRAG_THRESHOLD_PX}, so this is a drag. */
   pastThreshold: boolean;
 };
 
-export const startDrag = (event: PointerEvent): Drag => ({
-  pointerId: event.pointerId,
-  startX: event.clientX,
-  lastX: event.clientX,
-  lastT: event.timeStamp,
-  velocityX: 0,
-  pastThreshold: false,
-});
+export const startDrag = (event: PointerEvent): Drag => {
+  const samples = new RingBuffer<Sample>(SAMPLE_CAPACITY);
+  samples.push({ x: event.clientX, time: event.timeStamp });
+  return {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    samples,
+    pastThreshold: false,
+  };
+};
 
 /** The latest sample, including travel from the drag's start. */
 export const sampleDrag = (
@@ -30,27 +29,39 @@ export const sampleDrag = (
   event: PointerEvent,
 ): { drag: Drag; dx: number } => {
   const dx = event.clientX - drag.startX;
-  const dt = event.timeStamp - drag.lastT;
+  drag.samples.push({ x: event.clientX, time: event.timeStamp });
   return {
     dx,
     drag: {
       ...drag,
-      lastX: event.clientX,
-      lastT: event.timeStamp,
-      velocityX: dt > 0 ? (event.clientX - drag.lastX) / dt : drag.velocityX,
       pastThreshold: drag.pastThreshold || Math.abs(dx) >= DRAG_THRESHOLD_PX,
     },
   };
 };
 
-/** Finger travel and speed at the moment of release. */
+/** Total travel and average horizontal velocity over the last part of the swipe. */
 export const sampleRelease = (
   drag: Drag,
   event: PointerEvent,
 ): { dx: number; velocityX: number } => {
-  const dt = event.timeStamp - drag.lastT;
-  return {
-    dx: event.clientX - drag.startX,
-    velocityX: dt > 0 ? (event.clientX - drag.lastX) / dt : drag.velocityX,
-  };
+  const dx = event.clientX - drag.startX;
+
+  // Pointerup can repeat the last move's position even during a fast flick.
+  const cutoff = event.timeStamp - VELOCITY_WINDOW_MS;
+  let first = drag.samples.first();
+  while (first && first.time < cutoff) {
+    drag.samples.shift();
+    first = drag.samples.first();
+  }
+
+  if (!first) return { dx, velocityX: 0 };
+
+  const dt = event.timeStamp - first.time;
+  return { dx, velocityX: dt > 0 ? (event.clientX - first.x) / dt : 0 };
 };
+
+type Sample = { x: number; time: number };
+
+const VELOCITY_WINDOW_MS = 80;
+// At 240 Hz the window holds about 20 samples.
+const SAMPLE_CAPACITY = 32;
