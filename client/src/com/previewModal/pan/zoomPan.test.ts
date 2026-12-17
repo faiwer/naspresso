@@ -12,6 +12,7 @@ import {
   pinchZoom,
   rubberPan,
   rubberScale,
+  rubberZoomPan,
   type Pan,
 } from "./zoomPan";
 
@@ -85,6 +86,17 @@ describe("rubberPan", () => {
   });
 });
 
+describe("rubberZoomPan", () => {
+  it("uses the displayed scale to determine where pan resistance starts", () => {
+    const raw = { scale: 3, pan: { x: 600, y: 0 } };
+    const shown = rubberZoomPan(raw, 2, fitted, viewport);
+
+    // At scale 2.25 the picture is 1800px wide, so the pan limit is 500px.
+    expect(shown.scale).toBe(2.25);
+    expect(shown.pan.x).toBe(500 + rubberBand(100, viewport.width));
+  });
+});
+
 describe("getPanLimit", () => {
   it("is zero while the picture fits", () => {
     expect(getPanLimit(fitted, viewport, 1)).toEqual({ x: 0, y: 0 });
@@ -134,6 +146,7 @@ describe("pinchZoom", () => {
         { ...start, midpoint: { x: 500, y: 300 } },
         { midpoint: { x: 500, y: 300 }, distance: 200 },
         8,
+        fitted,
         viewport,
       ),
     ).toEqual({ scale: 2, pan: { x: -100, y: 0 } });
@@ -145,31 +158,88 @@ describe("pinchZoom", () => {
         { ...start, scale: 2, pan: { x: 0, y: 0 } },
         { midpoint: { x: center.x + 50, y: center.y }, distance: 100 },
         8,
+        fitted,
         viewport,
       ).pan,
     ).toEqual({ x: 50, y: 0 });
   });
 
-  it("slows down pinch zoom below 1 or above maxScale", () => {
+  it("keeps the raw pinch scale below 1 and above maxScale", () => {
     const shrunk = pinchZoom(
       start,
       { midpoint: center, distance: 20 },
       8,
+      fitted,
       viewport,
     );
-    expect(shrunk.scale).toBe(rubberScale(0.2, 8));
-    expect(shrunk.scale).toBeLessThan(1);
-    expect(shrunk.scale).toBeGreaterThan(0.2);
+    expect(shrunk.scale).toBe(0.2);
 
     const grown = pinchZoom(
       start,
       { midpoint: center, distance: 10_000 },
       4,
+      fitted,
       viewport,
     );
-    expect(grown.scale).toBe(rubberScale(100, 4));
-    expect(grown.scale).toBeGreaterThan(4);
-    expect(grown.scale).toBeLessThan(100);
+    expect(grown.scale).toBe(100);
+  });
+
+  it("keeps an off-center pinch anchored when zooming past maxScale", () => {
+    const midpoint = { x: center.x + 100, y: center.y };
+    const stored = pinchZoom(
+      { ...start, midpoint },
+      { midpoint, distance: 300 },
+      2,
+      fitted,
+      viewport,
+    );
+
+    // At scale 2.25 the picture must move 125px left to keep the finger midpoint fixed.
+    expect(stored).toEqual({ scale: 3, pan: { x: -125, y: 0 } });
+  });
+
+  // At 2x the vertical limit is 100px and the extra 200px show as 60px.
+  const pastEdge = { ...start, scale: 2, pan: { x: 0, y: -300 } };
+
+  it("continues from the raw pan when both fingers move together", () => {
+    const stored = pinchZoom(
+      pastEdge,
+      { midpoint: { x: center.x, y: center.y + 20 }, distance: 100 },
+      8,
+      fitted,
+      viewport,
+    );
+    expect(stored.pan.y).toBe(-280);
+  });
+
+  it("keeps the midpoint anchored while zooming in with the edge still visible", () => {
+    const stored = pinchZoom(
+      pastEdge,
+      { midpoint: center, distance: 110 },
+      8,
+      fitted,
+      viewport,
+    );
+
+    // The visible offset grows by 10% from 160px to 176px, still 36px past the edge.
+    expect(rubberZoomPan(stored, 8, fitted, viewport).pan.y).toBeCloseTo(-176);
+  });
+
+  it("resists new overflow when zooming out shrinks the pan limit", () => {
+    const stored = pinchZoom(
+      pastEdge,
+      { midpoint: center, distance: 75 },
+      8,
+      fitted,
+      viewport,
+    );
+
+    // The limit drops to zero. Of the 120px focal offset, only the original
+    // 60px were already resisted, so the other 60px add to the raw overflow.
+    expect(stored.pan.y).toBe(-260);
+    expect(rubberZoomPan(stored, 8, fitted, viewport).pan.y).toBe(
+      -rubberBand(260, viewport.height),
+    );
   });
 
   it("stores raw pan during a pinch and clamps it on release", () => {
@@ -177,13 +247,14 @@ describe("pinchZoom", () => {
       { ...start, scale: 2 },
       { midpoint: { x: center.x + 500, y: center.y }, distance: 100 },
       8,
+      fitted,
       viewport,
     );
     expect(stored.pan).toEqual({ x: 500, y: 0 });
     const limit = getPanLimit(fitted, viewport, stored.scale);
-    const shown = rubberPan(stored.pan, limit, viewport);
-    expect(shown.x).toBeGreaterThan(limit.x);
-    expect(shown.x).toBeLessThan(stored.pan.x);
+    const shown = rubberZoomPan(stored, 8, fitted, viewport);
+    expect(shown.pan.x).toBeGreaterThan(limit.x);
+    expect(shown.pan.x).toBeLessThan(stored.pan.x);
     expect(clampZoomPan(stored, 8, fitted, viewport)).toEqual({
       scale: 2,
       pan: { x: limit.x, y: 0 },

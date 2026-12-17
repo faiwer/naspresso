@@ -52,6 +52,69 @@ describe("usePreviewPan", () => {
     expect(frame.isZoomedRef.current).toBe(true);
   });
 
+  it("keeps the same scale when resuming a pinch above maxScale", async () => {
+    const frame = await mount();
+
+    // Spreading from 60px to 300px gives a raw scale of 5, one above maxScale.
+    await frame.down(1, 170);
+    await frame.down(2, 230);
+    await frame.move(1, 50);
+    await frame.move(2, 350);
+    const scale = 4 + rubberBand(1, 1);
+    frame.expectTransform(scale, 0);
+
+    // Pan with the remaining finger without releasing the zoom.
+    await frame.up(2, 350);
+    await frame.move(1, 60);
+    frame.expectTransform(scale, 10);
+
+    // Move both fingers 10px to the right, keeping them 200px apart.
+    await frame.down(3, 260);
+    await frame.move(1, 70);
+    await frame.move(3, 270);
+    frame.expectTransform(scale, 20);
+  });
+
+  it("keeps the midpoint anchored when zooming further above maxScale", async () => {
+    const frame = await mount();
+
+    // Reach raw scale 5, then lift one finger without releasing the zoom.
+    await frame.down(1, 170);
+    await frame.down(2, 230);
+    await frame.move(1, 50);
+    await frame.move(2, 350);
+    await frame.up(1, 50);
+    frame.expectTransform(4.25, 0);
+
+    // Spread from 130px to 156px around x=285, taking raw scale from 5 to 6.
+    await frame.down(3, 220);
+    await frame.move(2, 363);
+    await frame.move(3, 207);
+
+    // The picture center was 85px left of the midpoint. At the displayed
+    // scale it's now 85 * 4.4 / 4.25 = 88px away, a 3px shift left.
+    frame.expectTransform(4.4, -3);
+  });
+
+  it("keeps the midpoint anchored when zooming in from a pan past the edge", async () => {
+    const frame = await mount();
+    await frame.zoomIn();
+
+    // Of the 280px drag, the first 200px are within bounds and 80px show as 25px.
+    await frame.down(1, 70);
+    await frame.move(1, 350);
+    frame.expectTransform(2, 225);
+
+    // Spread from 100px to 150px around x=300, taking scale from 2 to 3.
+    await frame.down(2, 250);
+    await frame.move(1, 375);
+    await frame.move(2, 225);
+
+    // The visible picture center was at x=425, 125px right of the midpoint.
+    // It should land at x=300 + 125 * 3 / 2 = 487.5, within the new pan limit.
+    frame.expectTransform(3, 287.5);
+  });
+
   it("resists only the excess pan and returns to the edge on release", async () => {
     const frame = await mount();
     await frame.zoomIn();
@@ -199,10 +262,12 @@ const mount = async () => {
     await up(1, 100);
   };
 
-  const expectTransform = (scale: number, x: number) =>
+  const expectTransform = (scale: number, x: number) => {
+    const offset = x < 0 ? `- ${-x}px` : `+ ${x}px`;
     expect(current.transform).toBe(
-      `translate(calc(-50% + ${x}px), calc(-50% + 0px)) scale(${scale})`,
+      `translate(calc(-50% ${offset}), calc(-50% + 0px)) scale(${scale})`,
     );
+  };
 
   return {
     down,

@@ -1,4 +1,4 @@
-import { rubberBand } from "../rubberBand";
+import { rubberBand, unrubberBand } from "../rubberBand";
 
 export type Pan = { x: number; y: number };
 
@@ -59,6 +59,20 @@ export const rubberPan = (pan: Pan, limit: Pan, viewport: Size): Pan => ({
   y: rubberAxis(pan.y, limit.y, viewport.height),
 });
 
+/** Pan limits depend on the displayed scale, not the raw pinch distance. */
+export const rubberZoomPan = (
+  zoomPan: ZoomPan,
+  maxScale: number,
+  fitted: Size,
+  viewport: Size,
+): ZoomPan => {
+  const scale = rubberScale(zoomPan.scale, maxScale);
+  return {
+    scale,
+    pan: rubberPan(zoomPan.pan, getPanLimit(fitted, viewport, scale), viewport),
+  };
+};
+
 export const clampZoomPan = (
   zoomPan: ZoomPan,
   maxScale: number,
@@ -93,39 +107,56 @@ export const focalPan = (
   };
 };
 
-/**
- * Scale and pan for one pinch sample, measured from the moment the second
- * finger landed. The scale rubbers past the legal ends. The pan stays
- * unclamped; the frame rubbers it when drawing.
- */
+/** Raw scale and pan relative to the moment the second finger landed. */
 export const pinchZoom = (
   start: ZoomPan & { midpoint: Pan; distance: number },
   sample: { midpoint: Pan; distance: number },
   maxScale: number,
+  fitted: Size,
   viewport: Size,
 ): ZoomPan => {
   const rawScale =
     start.distance > 0
       ? start.scale * (sample.distance / start.distance)
       : start.scale;
-  const scale = rubberScale(rawScale, maxScale);
+
   // The viewport fills the window with no margin or padding, so its center
   // in client pixels is half its size.
   const viewportCenter = { x: viewport.width / 2, y: viewport.height / 2 };
+  const startScale = rubberScale(start.scale, maxScale);
+  const startLimit = getPanLimit(fitted, viewport, startScale);
+  const scale = rubberScale(rawScale, maxScale);
+  const limit = getPanLimit(fitted, viewport, scale);
+
+  // The point under the fingers depends on the visible pan and scale.
   const scaled = focalPan(
-    start.pan,
-    start.scale,
-    scale, // rubberized
+    rubberPan(start.pan, startLimit, viewport),
+    startScale,
+    scale,
     start.midpoint,
     viewportCenter,
   );
 
+  // Restore raw pan before adding the fingers' movement so it still meets resistance.
+  const x = unrubberAxis(
+    scaled.x,
+    limit.x,
+    viewport.width,
+    start.pan.x,
+    startLimit.x,
+  );
+  const y = unrubberAxis(
+    scaled.y,
+    limit.y,
+    viewport.height,
+    start.pan.y,
+    startLimit.y,
+  );
   return {
-    scale,
-    // Raw pan state. Unrubberized and unclamped.
+    scale: rawScale,
     pan: {
-      x: scaled.x + sample.midpoint.x - start.midpoint.x,
-      y: scaled.y + sample.midpoint.y - start.midpoint.y,
+      x: x + sample.midpoint.x - start.midpoint.x,
+      y: y + sample.midpoint.y - start.midpoint.y,
     },
   };
 };
@@ -172,6 +203,24 @@ const rubberAxis = (value: number, limit: number, size: number): number => {
 
   const sign = Math.sign(value);
   return sign * (limit + rubberBand(overflow, size));
+};
+
+const unrubberAxis = (
+  value: number,
+  limit: number,
+  size: number,
+  start: number,
+  startLimit: number,
+): number => {
+  const overflow = Math.abs(value) - limit;
+  if (overflow <= 0) return value;
+
+  // Crossing to the opposite edge creates entirely new overflow.
+  const sign = Math.sign(value);
+  const rawStart = sign * start - startLimit;
+  if (rawStart <= 0) return value;
+
+  return sign * (limit + unrubberBand(overflow, size, rawStart));
 };
 
 const axis = (offsetPx: number): string => {

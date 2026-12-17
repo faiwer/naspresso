@@ -27,6 +27,7 @@ type UsePanGestureArgs = {
   /** True while the zoom-pan spring is running, so a new touch would jump. */
   zoomPanReleasing: boolean;
   maxScale: number;
+  fitted: Size;
   viewport: Size & { element: HTMLElement };
 };
 
@@ -42,6 +43,7 @@ export const usePanGesture = ({
   onZoomPanRelease,
   zoomPanReleasing,
   maxScale,
+  fitted,
   viewport,
 }: UsePanGestureArgs) => {
   const { pointers, registerTouchDown, registerTouchMove, unregisterTouch } =
@@ -107,7 +109,9 @@ export const usePanGesture = ({
     }
 
     event.stopPropagation();
-    setZoomPan(calcPinchBy(activeGesture, pointers, maxScale, viewport));
+    setZoomPan(
+      calcPinchBy(activeGesture, pointers, maxScale, fitted, viewport),
+    );
   };
 
   const onPointerUp = (event: PointerEvent) => {

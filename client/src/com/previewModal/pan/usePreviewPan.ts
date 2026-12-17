@@ -44,6 +44,7 @@ export const usePreviewPan = ({
     onZoomPanRelease: zoom.onRelease,
     zoomPanReleasing: zoom.releasing,
     maxScale: zoom.maxScale,
+    fitted,
     viewport,
   });
 

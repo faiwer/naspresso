@@ -6,8 +6,7 @@ import {
   getCenterFrameTransform,
   clampZoomPan,
   getMaxScale,
-  getPanLimit,
-  rubberPan,
+  rubberZoomPan,
   type Size,
   type ZoomPan,
 } from "./zoomPan";
@@ -29,7 +28,7 @@ export const useZoomFrame = ({
   viewport,
   isZoomedRef: zoomedRef,
 }: UseZoomFrameArgs) => {
-  // Raw pan, rubberized scale.
+  // Keep both values raw so switching gestures never applies resistance twice.
   const [zoomPan, setZoomPan] = useState(REST);
   const zoomPanRef = useRef(REST);
 
@@ -38,15 +37,7 @@ export const useZoomFrame = ({
   const releasingRef = useRef(false);
 
   const maxScale = getMaxScale(natural.width, fitted.width);
-  const shown = {
-    scale: zoomPan.scale, // Already rubberized.
-    // Rubberize the pan state before painting.
-    pan: rubberPan(
-      zoomPan.pan,
-      getPanLimit(fitted, viewport, zoomPan.scale),
-      viewport,
-    ),
-  };
+  const shown = rubberZoomPan(zoomPan, maxScale, fitted, viewport);
 
   useLayoutEffect(() => {
     zoomPanRef.current = zoomPan;

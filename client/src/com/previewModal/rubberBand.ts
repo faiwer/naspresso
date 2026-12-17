@@ -11,3 +11,16 @@ export const rubberBand = (distance: number, size: number): number => {
   }
   return (distance * size) / (distance + RUBBER_STIFFNESS * size);
 };
+
+/** Undo resistance only up to the overflow carried over from the previous gesture. */
+export const unrubberBand = (
+  distance: number,
+  size: number,
+  rawStart: number,
+): number => {
+  const shownStart = rubberBand(rawStart, size);
+  // New overflow stays raw, so the inverse never reaches its pole at size.
+  if (distance >= shownStart) return rawStart + (distance - shownStart);
+
+  return (RUBBER_STIFFNESS * distance * size) / (size - distance);
+};
