@@ -7,7 +7,7 @@ export type PanDrag = {
   origin: Pan;
   x: number;
   y: number;
-  /** The finger already passed the drag threshold, so the picture follows immediately. */
+  /** True once the drag threshold is reached or when continuing a pinch as a pan. */
   live: boolean;
 };
 
@@ -33,7 +33,7 @@ export const calcPanBy = (
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
 
-  // Give a swipe gesture a chance to start.
+  // Ignore small movements until the user starts dragging.
   if (!drag.live && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return null;
 
   return {

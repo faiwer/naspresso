@@ -96,9 +96,13 @@ export const usePanGesture = ({
 
       event.stopPropagation();
       const next = calcPanBy(activeGesture, event, zoomPanRef.current.scale);
-      // !next means the finger has not passed the drag threshold. It still can
-      // be a swipe gesture.
-      if (next) setZoomPan(next);
+      // `null` means the finger hasn't reached the drag threshold yet.
+      if (next) {
+        // Once the threshold is reached, returning near the starting point
+        // must not interrupt the pan.
+        activeGesture.live = true;
+        setZoomPan(next);
+      }
       return;
     }
 
