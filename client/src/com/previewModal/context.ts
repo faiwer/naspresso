@@ -7,7 +7,7 @@ import { nullthrows } from "../../core/helpers/nullthrows";
 export type PreviewSession = {
   files: StorageFile[];
   /** Index into `files`. */
-  pos: number;
+  initialPos: number;
   /** Directory that contains every file, as path segments. */
   segments: string[];
 };
@@ -19,7 +19,7 @@ export type PreviewModalApi = {
    */
   openPreviewModal: (
     files: StorageFile[],
-    pos: number,
+    initialPos: number,
     segments: string[],
   ) => void;
 };

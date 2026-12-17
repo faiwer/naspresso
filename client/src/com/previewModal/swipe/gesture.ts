@@ -84,7 +84,7 @@ export const dragTranslate = (
 
 /**
  * Index change on release. `-1` is the previous image, `1` the next, `0`
- * slides back. `snap` is null when that side has no image.
+ * slides back. `snapDistance` is null when that side has no image.
  */
 export const getCommitDelta = (
   dx: number,

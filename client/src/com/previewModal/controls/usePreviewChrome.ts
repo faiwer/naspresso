@@ -49,7 +49,7 @@ export const usePreviewChrome = (viewport: HTMLElement) => {
     }
   };
 
-  // Hide the chrome once the mouse is no longer over any of the chrome controls.
+  // Resume the auto-hide timer when the mouse leaves the controls.
   const onPointerOut = (event: PointerEvent) => {
     if (!isMouseEvent(event)) return;
 

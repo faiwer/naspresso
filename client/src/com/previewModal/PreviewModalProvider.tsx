@@ -15,9 +15,9 @@ export const PreviewModalProvider = ({
 }: PreviewModalProviderProps) => {
   const [session, setSession] = useState<PreviewSession | null>(null);
   const openPreviewModal = useStableCallback(
-    (files: StorageFile[], pos: number, segments: string[]) => {
-      nullthrows(files[pos], "File not found");
-      setSession({ files, pos, segments });
+    (files: StorageFile[], initialPos: number, segments: string[]) => {
+      nullthrows(files[initialPos], "File not found");
+      setSession({ files, initialPos, segments });
     },
   );
   const close = useStableCallback(() => setSession(null));

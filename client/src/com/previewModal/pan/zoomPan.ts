@@ -23,8 +23,8 @@ export const clampScale = (scale: number, maxScale: number): number =>
   Math.min(Math.max(scale, 1), maxScale);
 
 /**
- * Scale past `1` or `maxScale`, resisted. The extra approaches `1` and never
- * reaches it.
+ * Resist zooming beyond the legal scale range. The displayed scale
+ * can shrink to 0.75 or grow toward maxScale + 1 without reaching it.
  */
 export const rubberScale = (scale: number, maxScale: number): number => {
   if (scale > maxScale) return maxScale + rubberBand(scale - maxScale, 1);

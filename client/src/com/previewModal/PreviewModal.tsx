@@ -20,7 +20,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const [pos, setPos] = useState(session.pos);
+  const [pos, setPos] = useState(session.initialPos);
   const zoomedRef = useRef(false);
   const swipe = usePreviewSwipe(
     session.files,

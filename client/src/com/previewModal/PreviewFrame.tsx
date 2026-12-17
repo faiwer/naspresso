@@ -87,7 +87,8 @@ export const PreviewFrame = ({
           // Pass it before `src` to ensure the cached images are handled correctly.
           onLoad={() => {
             onLoad?.();
-            // Force early decoding to avoid layout thrashing when the swipe starts.
+            // Decode the image early because decoding can block (YES!) the main
+            // thread, making the entire page unresponsive during a swipe.
             imageRef.current!.decode();
           }}
           src={imageSrc}

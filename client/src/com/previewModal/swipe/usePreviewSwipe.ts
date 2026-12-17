@@ -38,13 +38,12 @@ export const usePreviewSwipe = (
 
   // Callback for non-swipe navigation. Just to reuse the same animation code.
   const navigate = useStableCallback((delta: -1 | 1) => {
-    // Block any navigation during already ongoing animation.
     if (motion.settling || viewport == null) return;
 
     // Positive dx moves toward the previous image.
     const dx = delta > 0 ? -1 : 1;
     const neighbor = neighborAt(files, pos, dx, viewport);
-    // The 1st or the last image has no neighbor.
+    // The 1st or the last image has no neighbor at the given direction.
     if (neighbor == null) return;
 
     setMotion((prev) => ({
