@@ -65,6 +65,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
         const chord = formatKeyChord(event.nativeEvent);
         if (chord !== "ArrowLeft" && chord !== "ArrowRight") return;
         event.preventDefault();
+        if (zoomedRef.current) return;
         swipe.navigate(chord === "ArrowLeft" ? -1 : 1);
       }}
       onPointerDown={swipe.onPointerDown}

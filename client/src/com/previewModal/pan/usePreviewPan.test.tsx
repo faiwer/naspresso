@@ -1,8 +1,9 @@
-import { createRoot, useLayoutEffect } from "react";
+import { createRoot, useLayoutEffect, useState } from "react";
 import { act } from "react/testing";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { nullthrows } from "../../../core/helpers/nullthrows";
+import { fittedSize } from "../fittedSize";
 import { rubberBand } from "../rubberBand";
 import { usePreviewPan } from "./usePreviewPan";
 
@@ -184,6 +185,173 @@ describe("usePreviewPan", () => {
   });
 });
 
+describe("changing pictures", () => {
+  it("resets zoom and pan even when returning to the original picture", async () => {
+    const frame = await mount();
+    await frame.zoomIn();
+
+    // Start a one-finger pan so both zoom and pan need resetting.
+    await frame.down(1, 200);
+    await frame.move(1, 250);
+    await frame.up(1, 250);
+    frame.expectTransform(2, 50);
+
+    await frame.navigate(1);
+    expect(frame.pan().transform).toBeNull();
+    expect(frame.isZoomedRef.current).toBe(false);
+
+    await frame.navigate(0);
+    expect(frame.pan().transform).toBeNull();
+  });
+
+  it("drops the previous picture's spring without waiting for transitionend", async () => {
+    const frame = await mount();
+    await frame.panPastEdge();
+
+    // Switch pictures while the old picture is still springing back.
+    await frame.navigate(1);
+    expect(frame.pan().releasing).toBe(false);
+    expect(frame.isZoomedRef.current).toBe(false);
+    expect(frame.pan().transform).toBeNull();
+
+    // A new pinch can start immediately on the new picture.
+    await frame.zoomIn();
+    frame.expectTransform(2, 0);
+  });
+
+  it("ignores fingers left over from a pinch on the previous picture", async () => {
+    const frame = await mount();
+    await frame.pinchToDouble();
+
+    // Switch pictures with both fingers still down, then lift only finger 2.
+    await frame.navigate(1);
+    await frame.move(1, 50);
+    await frame.up(2, 300);
+    expect(frame.pan().transform).toBeNull();
+
+    // A single new finger must not form a pinch with the remaining old one.
+    await frame.down(3, 200);
+    await frame.move(3, 300);
+    expect(frame.pan().transform).toBeNull();
+    expect(frame.isZoomedRef.current).toBe(false);
+  });
+});
+
+describe("resizing while zoomed", () => {
+  it("preserves legal pan and clamps it when the viewport gets wider", async () => {
+    const frame = await mount();
+    await frame.zoomIn();
+
+    // Finish a separate 150px pan before changing the viewport.
+    await frame.down(1, 100);
+    await frame.move(1, 250);
+    await frame.up(1, 250);
+
+    // The picture stays 800px wide. The pan limit shrinks to 150px, then 50px.
+    await frame.resize(500, 400);
+    frame.expectTransform(2, 150);
+    await frame.resize(700, 400);
+    frame.expectTransform(2, 50);
+    expect(frame.pan().releasing).toBe(false);
+  });
+
+  it("reduces both scale and pan when a larger fitted picture lowers maxScale", async () => {
+    const frame = await mount();
+    await frame.down(1, 150);
+    await frame.down(2, 250);
+    await frame.move(1, 0);
+    await frame.move(2, 400);
+    await frame.up(1, 0);
+    await frame.up(2, 400);
+
+    // With both pinch fingers lifted, start a new pan at 4x.
+    await frame.down(3, 50);
+    await frame.move(3, 350);
+    await frame.up(3, 350);
+    frame.expectTransform(4, 300);
+
+    // At 2x the 800px picture fills the 1600px viewport horizontally.
+    await frame.resize(1600, 800);
+    frame.expectTransform(2, 0);
+  });
+
+  it("updates the spring destination on resize and accepts a pan after settling", async () => {
+    const frame = await mount();
+    await frame.panPastEdge();
+    frame.expectTransform(2, 200);
+
+    // Widening the viewport moves the spring's target from 200px to 100px.
+    await frame.resize(600, 400);
+    frame.expectTransform(2, 100);
+    expect(frame.pan().releasing).toBe(true);
+
+    await frame.settle();
+
+    // Once the spring finishes, start a new pan 50px left from the new 100px offset.
+    await frame.down(3, 200);
+    await frame.move(3, 150);
+    frame.expectTransform(2, 50);
+  });
+});
+
+describe("pointer ownership", () => {
+  it("releases capture and springs to the edge when a pan is cancelled", async () => {
+    const frame = await mount();
+    await frame.zoomIn();
+    await frame.down(1, 100);
+    await frame.move(1, 360);
+    expect(frame.captured.has(1)).toBe(true);
+
+    await frame.cancel(1, 360);
+    expect(frame.captured.has(1)).toBe(false);
+    expect(frame.pan().releasing).toBe(true);
+    frame.expectTransform(2, 200);
+  });
+
+  it("allows a fresh gesture when both pinch pointers are cancelled", async () => {
+    const frame = await mount();
+    await frame.pinchToDouble();
+    await frame.cancel(2, 300);
+    await frame.cancel(1, 100);
+    expect(frame.captured.size).toBe(0);
+
+    // The next finger starts a new pan at the zoom left by the cancelled pinch.
+    await frame.down(3, 200);
+    await frame.move(3, 250);
+    frame.expectTransform(2, 50);
+  });
+
+  it("ignores a third finger without interrupting the original pinch", async () => {
+    const frame = await mount();
+    await frame.pinchToDouble();
+    await frame.down(3, 200);
+    await frame.move(3, 350);
+    await frame.up(3, 350);
+    frame.expectTransform(2, 0);
+    expect(frame.captured).toEqual(new Set([1, 2]));
+
+    // The original two fingers keep spreading without starting a new pinch.
+    await frame.move(1, 50);
+    await frame.move(2, 350);
+    frame.expectTransform(3, 0);
+  });
+
+  it("ignores movement and release from an unrelated pointer during a pan", async () => {
+    const frame = await mount();
+    await frame.zoomIn();
+    await frame.down(1, 100);
+    await frame.move(1, 150);
+
+    // Finger 2 never joined this pan, so lifting it must not end finger 1's drag.
+    await frame.move(2, 350);
+    await frame.up(2, 350);
+    frame.expectTransform(2, 50);
+
+    await frame.move(1, 200);
+    frame.expectTransform(2, 100);
+  });
+});
+
 const mount = async () => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -196,15 +364,20 @@ const mount = async () => {
 
   const cancelPendingSwipe = vi.fn(() => true);
   const isZoomedRef = { current: false };
-  const fitted = { width: 400, height: 400 };
+  const natural = { width: 800, height: 800 };
   let current: ReturnType<typeof usePreviewPan>;
 
+  const initial = { pos: 0, width: 400, height: 400 };
+  let update: (changes: Partial<typeof initial>) => void;
+
   const Probe = () => {
+    const [{ pos, width, height }, setProps] = useState(initial);
+    const viewport = { width, height, element: host };
     const pan = usePreviewPan({
-      pos: 0,
-      fitted,
-      natural: { width: 800, height: 800 },
-      viewport: { ...fitted, element: host },
+      pos,
+      fitted: fittedSize(natural, viewport),
+      natural,
+      viewport,
       swipeReleasing: false,
       cancelPendingSwipe,
       isZoomedRef,
@@ -212,6 +385,7 @@ const mount = async () => {
 
     useLayoutEffect(() => {
       current = pan;
+      update = (changes) => setProps((prev) => ({ ...prev, ...changes }));
     }, [pan]);
 
     return (
@@ -273,6 +447,18 @@ const mount = async () => {
     down,
     move,
     up,
+    cancel: touch("pointercancel"),
+    captured,
+    navigate: (pos: number) => act(() => update({ pos })),
+    resize: (width: number, height: number) =>
+      act(() => update({ width, height })),
+    panPastEdge: async () => {
+      await zoomIn();
+      await down(1, 100);
+      await move(1, 360);
+      await up(1, 360);
+      expect(current.releasing).toBe(true);
+    },
     pinchToDouble,
     zoomIn,
     expectTransform,

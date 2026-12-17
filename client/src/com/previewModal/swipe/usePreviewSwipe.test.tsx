@@ -17,11 +17,13 @@ describe("usePreviewSwipe", () => {
     expect(strip.swipe().translateX).toBe(-30);
     expect(strip.swipe().promoted).toBe("right");
 
-    // Lifting 2ms later should keep the flick's momentum.
+    // At 30px in 18ms the projected travel clears 40px, so release commits
+    // the swipe and targets one full frame to the left (-400px).
     await strip.up(170, 18);
     expect(strip.swipe().translateX).toBe(-400);
     expect(strip.pos()).toBe(1);
 
+    // Only after the animation ends does the next picture take the center slot.
     await strip.settle();
     expect(strip.pos()).toBe(2);
     expect(strip.swipe().translateX).toBe(0);
@@ -33,7 +35,8 @@ describe("usePreviewSwipe", () => {
     await strip.down(200, 0);
     await strip.move(170, 16);
 
-    // Hold still for 200ms before lifting.
+    // Holding still for 200ms leaves no movement in the last 80ms, so the
+    // 30px drag falls short of 40px and the track rolls back to zero.
     await strip.up(170, 216);
     expect(strip.swipe().translateX).toBe(0);
 
@@ -49,6 +52,9 @@ describe("usePreviewSwipe", () => {
 
     // Averaging over the whole drag would score only 39px, short of 40px.
     await strip.move(230, 516);
+
+    // The final 20px in 18ms provide enough speed to commit the swipe
+    // toward the previous picture, one full frame to the right (+400px).
     await strip.up(230, 518);
     expect(strip.swipe().translateX).toBe(400);
 
@@ -58,6 +64,8 @@ describe("usePreviewSwipe", () => {
 
   it("lets a pinch cancel a pending swipe only before the drag threshold", async () => {
     const strip = await mount();
+
+    // At 7px the track hasn't moved yet, so a pinch can take over.
     await strip.down(200, 0);
     await strip.move(193, 16);
     expect(strip.swipe().translateX).toBe(0);
@@ -69,7 +77,7 @@ describe("usePreviewSwipe", () => {
     expect(strip.swipe().settling).toBe(false);
     expect(strip.swipe().translateX).toBe(0);
 
-    // A new swipe owns the gesture once it reaches 8px.
+    // At 8px the new swipe owns the gesture, but navigation isn't decided yet.
     await strip.down(200, 100);
     await strip.move(192, 116);
     expect(strip.swipe().cancelPending()).toBe(false);
@@ -83,6 +91,8 @@ describe("usePreviewSwipe", () => {
     expect(strip.swipe().translateX).toBe(rubberBand(100, 400));
     expect(strip.swipe().promoted).toBeNull();
 
+    // The 100px drag clears the 40px threshold, but there's no previous
+    // picture to navigate to, so the track springs back to zero.
     await strip.up(200, 18);
     expect(strip.swipe().translateX).toBe(0);
     await strip.settle();
@@ -92,13 +102,16 @@ describe("usePreviewSwipe", () => {
   it("ignores new touches while zoomed or settling", async () => {
     const strip = await mount();
     strip.isZoomedRef.current = true;
+
+    // While zoomed, a 100px drag belongs to pan and cannot commit a swipe.
     await strip.down(200, 0);
     await strip.move(300, 16);
     await strip.up(300, 32);
     expect(strip.swipe().settling).toBe(false);
     expect(strip.swipe().translateX).toBe(0);
 
-    // A slow drag past the distance threshold is enough to navigate.
+    // Back at 1x, 50px clears the 40px threshold even after a 200ms pause,
+    // so the swipe commits and targets one full frame to the left (-400px).
     strip.isZoomedRef.current = false;
     await strip.down(200, 100);
     await strip.move(150, 500);
@@ -110,6 +123,8 @@ describe("usePreviewSwipe", () => {
     await strip.move(300, 736);
     await strip.up(300, 752);
     expect(strip.swipe().translateX).toBe(-400);
+
+    // The original swipe still lands on the next picture.
     await strip.settle();
     expect(strip.pos()).toBe(2);
   });
