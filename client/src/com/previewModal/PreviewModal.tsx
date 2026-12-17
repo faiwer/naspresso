@@ -1,10 +1,4 @@
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  useStableCallback,
-  useEffect,
-} from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { formatKeyChord } from "../../core/helpers/keyboard";
 import { nullthrows } from "../../core/helpers/nullthrows";
@@ -24,6 +18,7 @@ type PreviewModalProps = {
 /** Full-screen preview of one image from `session`. */
 export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [pos, setPos] = useState(session.pos);
   const zoomedRef = useRef(false);
@@ -38,28 +33,24 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
 
   useLayoutEffect(() => {
     const dialog = nullthrows(dialogRef.current);
+    const element = nullthrows(viewportRef.current);
+    // A closed dialog gives its viewport a size of 0 × 0.
     dialog.showModal();
-    return () => void dialog.close();
-  }, []);
 
-  useEffect(() => {
-    const element = viewport?.element;
-    if (!element) return;
-
-    const update = () =>
-      void setViewport((prev) =>
-        updateIfChanged(prev, {
-          element,
-          width: element.clientWidth,
-          height: element.clientHeight,
-        }),
-      );
+    const update = () => {
+      const { clientWidth: width, clientHeight: height } = element;
+      const next = width > 0 && height > 0 ? { element, width, height } : null;
+      setViewport((prev) => updateIfChanged(prev, next));
+    };
 
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
-    return () => observer.disconnect();
-  }, [viewport?.element]);
+    return () => {
+      observer.disconnect();
+      dialog.close();
+    };
+  }, []);
 
   return (
     <dialog
@@ -83,17 +74,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
       onContextMenu={(event) => event.preventDefault()}
     >
       <div
-        ref={useStableCallback((element) =>
-          setViewport(
-            element
-              ? {
-                  element,
-                  width: element.clientWidth,
-                  height: element.clientHeight,
-                }
-              : null,
-          ),
-        )}
+        ref={viewportRef}
         className={styles.viewport}
         onClick={(event) => {
           if (event.target === event.currentTarget) {

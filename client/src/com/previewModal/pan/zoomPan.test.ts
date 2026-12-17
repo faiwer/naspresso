@@ -28,11 +28,6 @@ describe("getMaxScale", () => {
   it("is 2 when the picture already fits", () => {
     expect(getMaxScale(400, 400)).toBe(2);
   });
-
-  it("stays at 1 when a dimension is missing", () => {
-    expect(getMaxScale(0, 100)).toBe(1);
-    expect(getMaxScale(100, 0)).toBe(1);
-  });
 });
 
 describe("clampScale", () => {

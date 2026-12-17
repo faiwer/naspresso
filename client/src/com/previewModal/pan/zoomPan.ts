@@ -14,9 +14,6 @@ export const getMaxScale = (
   naturalWidth: number,
   fittedWidth: number,
 ): number => {
-  // Styles are not yet loaded?
-  if (naturalWidth <= 0 || fittedWidth <= 0) return 1;
-
   // Limit the scaled picture to twice its natural width.
   return Math.max(1, (2 * naturalWidth) / fittedWidth);
 };
