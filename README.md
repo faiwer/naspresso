@@ -7,11 +7,19 @@
 
 ## Setup
 
-```sh
-npm install   # installs deps and the prek pre-commit and pre-push hooks
-```
+### Server
+
+- `brew install pkgconf libde265 dav1d cmake`
+- `cargo run`
+
+### Client
+
+- Run `npm install` from the repo root (not from the client)
+- `npm run dev`
 
 If your npm config has `ignore-scripts=true`, run `npm run postinstall && npm run prepare` afterwards: the first applies `client/patches` (antd needs a fix for `@faiwer/react`), the second installs the hooks.
+
+### Hooks
 
 The pre-commit hook runs on staged files only:
 
