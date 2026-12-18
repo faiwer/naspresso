@@ -6,7 +6,7 @@ use crate::{av1, jpeg, jxl, yuv};
 
 #[derive(Debug, Error)]
 pub enum PreviewError {
-    #[error("preview size must be 128, 256 or 512, got {0}")]
+    #[error("preview size must be 128, 256, 512, 1024, 1536, 2048 or 2880, got {0}")]
     InvalidSize(u32),
 
     #[error("width and height must be at least 1")]

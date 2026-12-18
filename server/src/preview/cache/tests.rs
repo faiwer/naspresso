@@ -1,9 +1,9 @@
 use std::{
-    io::Cursor,
+    io::{BufReader, Cursor},
     num::NonZeroUsize,
     path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use media::preview::{PreviewSize, Rendered};
@@ -45,6 +45,11 @@ fn an_encrypted_bundle_roundtrips_one_size() {
 
 #[tokio::test]
 async fn an_npe_preview_is_cached_encrypted() {
+    assert_encrypted_cache_hit(PreviewSize::S128, "preview").await;
+    assert_encrypted_cache_hit(PreviewSize::S1536, "preview-large/1536").await;
+}
+
+async fn assert_encrypted_cache_hit(size: PreviewSize, directory: &str) {
     let tmp = Temp::new();
     let storage = tmp.0.join("storage");
     let cache_root = tmp.0.join("cache");
@@ -71,13 +76,7 @@ async fn an_npe_preview_is_cached_encrypted() {
         decrypted_name: "dot.png".to_owned(),
     };
     let first = cache
-        .get(
-            &source,
-            FINGERPRINT,
-            PreviewSize::S128,
-            &cancel,
-            Some(&open),
-        )
+        .get(&source, FINGERPRINT, size, &cancel, Some(&open))
         .await
         .unwrap();
     let Preview::Fresh(avif) = first else {
@@ -85,21 +84,15 @@ async fn an_npe_preview_is_cached_encrypted() {
     };
     assert!(!avif.is_empty());
 
-    let bundle = cache_root.join("preview").join(format!("{disk}.preview"));
+    let bundle = cache_root.join(directory).join(format!("{disk}.preview"));
     let stored = std::fs::read(&bundle).unwrap();
     assert_eq!(&stored[..4], b"NSPM");
-    let sealed = bundle::read_avif(&stored, FINGERPRINT, PreviewSize::S128).unwrap();
+    let sealed = bundle::read_avif(&stored, FINGERPRINT, size).unwrap();
     assert_ne!(sealed, avif);
     assert_eq!(decrypt_payload(&key, &sealed).unwrap(), avif);
 
     let second = cache
-        .get(
-            &source,
-            FINGERPRINT,
-            PreviewSize::S128,
-            &cancel,
-            Some(&open),
-        )
+        .get(&source, FINGERPRINT, size, &cancel, Some(&open))
         .await
         .unwrap();
     let Preview::Fresh(again) = second else {
@@ -114,19 +107,122 @@ async fn an_npe_preview_is_cached_encrypted() {
         decrypted_name: "dot.png".to_owned(),
     };
     let wrong = cache
-        .get(
-            &source,
-            FINGERPRINT,
-            PreviewSize::S128,
-            &cancel,
-            Some(&wrong_open),
-        )
+        .get(&source, FINGERPRINT, size, &cancel, Some(&wrong_open))
         .await;
     let Err(wrong) = wrong else {
         panic!("a wrong key does not open the preview");
     };
     assert!(matches!(wrong, PreviewCacheError::Decrypt));
     assert_eq!(std::fs::read(&bundle).unwrap(), stored);
+}
+
+#[tokio::test]
+async fn a_large_preview_has_one_entry_and_leaves_thumbnails_cold() {
+    use tokio::io::AsyncReadExt;
+
+    let tmp = Temp::new();
+    let storage = tmp.0.join("storage");
+    let root = tmp.0.join("cache");
+    let source = storage.join("dot.png");
+    std::fs::create_dir(&storage).unwrap();
+    std::fs::write(&source, hex(PNG)).unwrap();
+    let modified = source.metadata().unwrap().modified().unwrap();
+    let cache = PreviewCache::new(storage, &root, 40.0, 10, NonZeroUsize::MIN);
+    let cancel = Cancel::default();
+    let size = PreviewSize::S2880;
+    let bulk = root.join("preview-large");
+    let path = bulk.join("2880/dot.png.preview");
+
+    let first = cache
+        .get(&source, FINGERPRINT, size, &cancel, None)
+        .await
+        .unwrap();
+    let Preview::Fresh(avif) = first else {
+        panic!("cold request did not render");
+    };
+    let stored = std::fs::read(&path).unwrap();
+    assert_eq!(stored[5], 1);
+    assert_eq!(bundle::read_avif(&stored, FINGERPRINT, size).unwrap(), avif);
+    assert_eq!(std::fs::read_dir(&bulk).unwrap().count(), 1);
+    assert!(!root.join("preview").exists());
+    assert!(!cache.is_fresh(&source, modified));
+    let mut reader = BufReader::new(Cursor::new(&avif));
+    let image = media::probe_reader(std::path::Path::new("dot.avif"), &mut reader)
+        .unwrap()
+        .unwrap()
+        .image
+        .unwrap();
+    assert_eq!((image.width, image.height), (1, 1));
+
+    let second = cache
+        .get(&source, FINGERPRINT, size, &cancel, None)
+        .await
+        .unwrap();
+    let Preview::Cached(mut hit) = second else {
+        panic!("repeat request did not hit");
+    };
+    let mut cached = Vec::new();
+    hit.reader.read_to_end(&mut cached).await.unwrap();
+    assert_eq!(cached, avif);
+
+    let other = cache
+        .get(&source, FINGERPRINT, PreviewSize::S1024, &cancel, None)
+        .await
+        .unwrap();
+    assert!(matches!(other, Preview::Fresh(_)));
+    assert!(bulk.join("1024/dot.png.preview").is_file());
+    assert_eq!(std::fs::read(&path).unwrap(), stored);
+
+    let new_fingerprint = "fedcba9876543210";
+    let fresh = cache
+        .get(&source, new_fingerprint, size, &cancel, None)
+        .await
+        .unwrap();
+    assert!(matches!(fresh, Preview::Fresh(_)));
+    let updated = std::fs::read(&path).unwrap();
+    assert!(bundle::read_avif(&updated, FINGERPRINT, size).is_none());
+    assert!(bundle::read_avif(&updated, new_fingerprint, size).is_some());
+}
+
+#[tokio::test]
+async fn overlapping_large_misses_do_not_wait_for_thumbnails() {
+    let tmp = Temp::new();
+    let storage = tmp.0.join("storage");
+    let root = tmp.0.join("cache");
+    let source = storage.join("dot.png");
+    std::fs::create_dir(&storage).unwrap();
+    std::fs::write(&source, hex(PNG)).unwrap();
+    let cache = PreviewCache::new(storage, &root, 40.0, 10, NonZeroUsize::MIN);
+    let _slot = cache.hold_thumbnail_slot().await;
+    let cancel = Cancel::default();
+    let size = PreviewSize::S2048;
+    let (a, b) = tokio::time::timeout(Duration::from_secs(5), async {
+        tokio::join!(
+            cache.get(&source, FINGERPRINT, size, &cancel, None),
+            cache.get(&source, FINGERPRINT, size, &cancel, None),
+        )
+    })
+    .await
+    .expect("large renders should bypass the thumbnail semaphore");
+    let (a, b) = (a.unwrap(), b.unwrap());
+    assert!(matches!(a, Preview::Fresh(_)) || matches!(b, Preview::Fresh(_)));
+    let folder = root.join("preview-large/2048");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+    let path = folder.join("dot.png.preview");
+    let final_bytes = std::fs::read(&path).unwrap();
+    assert!(
+        !bundle::read_avif(&final_bytes, FINGERPRINT, size)
+            .unwrap()
+            .is_empty()
+    );
+    let (a, b) = tokio::join!(
+        bundle::write_variant(&path, &final_bytes),
+        bundle::write_variant(&path, &final_bytes),
+    );
+    a.unwrap();
+    b.unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), final_bytes);
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
 }
 
 #[tokio::test]

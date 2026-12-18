@@ -1,4 +1,4 @@
-//! One cache file per source image with every size in it:
+//! A cache file holding a thumbnail pyramid or a single large variant:
 //!
 //! ```text
 //! "NSPM" | version: u8 | count: u8 | source fingerprint: 16 ASCII bytes
@@ -15,7 +15,7 @@ use std::{
 use media::preview::{PreviewSize, Rendered};
 use tokio::{
     fs,
-    io::{AsyncReadExt, AsyncSeekExt, Take},
+    io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt, Take},
 };
 
 const MAGIC: &[u8; 4] = b"NSPM";
@@ -111,6 +111,33 @@ pub async fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = with_suffix(path, ".tmp");
     fs::write(&tmp, bytes).await?;
     fs::rename(&tmp, path).await
+}
+
+/// Large variants can have overlapping renders for the same destination.
+pub async fn write_variant(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| io::Error::other("no cache directory"))?;
+    fs::create_dir_all(parent).await?;
+
+    let nonce = getrandom::u64().map_err(io::Error::other)?;
+    let tmp = parent.join(format!(".preview-{nonce:016x}.tmp"));
+    let mut file = fs::File::create_new(&tmp).await?;
+    let written = async {
+        file.write_all(bytes).await?;
+        file.flush().await
+    }
+    .await;
+    drop(file);
+
+    let result = match written {
+        Ok(()) => fs::rename(&tmp, path).await,
+        Err(error) => Err(error),
+    };
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp).await;
+    }
+    result
 }
 
 pub fn with_suffix(path: &Path, suffix: &str) -> PathBuf {

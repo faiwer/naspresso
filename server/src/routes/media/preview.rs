@@ -23,7 +23,8 @@ use crate::{
 };
 
 /// `GET /media/preview/256/a/b/c.jpg`: an AVIF preview of the image whose
-/// longest side is at most 128, 256 or 512. Revalidates with `If-None-Match`.
+/// longest side is at most 128, 256, 512, 1024, 1536, 2048 or 2880.
+/// Revalidates with `If-None-Match`.
 /// An `.npe` file is decrypted with the vault cookie, and the browser may keep
 /// that preview only as long as the cookie.
 pub async fn preview(
@@ -89,9 +90,120 @@ pub(super) fn cache_control(npe: bool) -> CacheControl {
 
 #[cfg(test)]
 mod tests {
-    use axum::http::{HeaderMap, HeaderValue, header};
+    use std::{fs, num::NonZeroUsize, sync::Arc, time::SystemTime};
+
+    use axum::{
+        body::to_bytes,
+        http::{HeaderMap, HeaderValue, StatusCode, header},
+    };
 
     use super::*;
+    use crate::{
+        config::{Config, NpeSealKey},
+        preview::PreviewCache,
+    };
+
+    #[tokio::test]
+    async fn a_large_preview_revalidates_without_a_disk_entry() {
+        let root = std::env::temp_dir().join(format!(
+            "naspresso-preview-{:016x}",
+            getrandom::u64().unwrap()
+        ));
+        fs::create_dir(&root).unwrap();
+        let root = TestDir(root);
+        let storage = root.0.join("storage");
+        let cache = root.0.join("cache");
+        fs::create_dir(&storage).unwrap();
+        let source = storage.join("dot.bmp");
+        fs::write(&source, bmp(255)).unwrap();
+        let state = AppState {
+            previews: Arc::new(PreviewCache::new(
+                storage.clone(),
+                &cache,
+                40.0,
+                10,
+                NonZeroUsize::MIN,
+            )),
+            config: Arc::new(Config {
+                host: "127.0.0.1".into(),
+                port: 0,
+                api_prefix: "/api".into(),
+                npe_seal_key: NpeSealKey::for_test(),
+                storage,
+                cache: cache.clone(),
+                preview_quality: 40.0,
+                preview_speed: 10,
+                preview_workers: NonZeroUsize::MIN,
+            }),
+        };
+        let first = request_large(&state, HeaderMap::new()).await;
+        assert_eq!(first.status(), StatusCode::OK);
+        let tag = first.headers()[header::ETAG].clone();
+        let entry = cache.join("preview-large/2048/dot.bmp.preview");
+        fs::remove_file(&entry).unwrap();
+
+        let mut conditional = HeaderMap::new();
+        conditional.insert(header::IF_NONE_MATCH, tag.clone());
+        let unchanged = request_large(&state, conditional.clone()).await;
+        assert_eq!(unchanged.status(), StatusCode::NOT_MODIFIED);
+        assert_eq!(unchanged.headers()[header::ETAG], tag);
+        assert!(to_bytes(unchanged.into_body(), 0).await.unwrap().is_empty());
+        assert!(!entry.exists());
+
+        let replacement = root.0.join("replacement.bmp");
+        fs::write(&replacement, bmp(32)).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&replacement)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(SystemTime::UNIX_EPOCH))
+            .unwrap();
+        fs::rename(replacement, source).unwrap();
+        let changed = request_large(&state, conditional).await;
+        assert_eq!(changed.status(), StatusCode::OK);
+        assert_ne!(changed.headers()[header::ETAG], tag);
+        assert_eq!(changed.headers()[header::CONTENT_TYPE], "image/avif");
+        assert!(
+            !to_bytes(changed.into_body(), 1024 * 1024)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(entry.is_file());
+    }
+
+    async fn request_large(state: &AppState, headers: HeaderMap) -> Response {
+        preview(
+            Cancel::default(),
+            State(state.clone()),
+            UrlPath((2048, "dot.bmp".into())),
+            headers,
+        )
+        .await
+        .unwrap()
+    }
+
+    fn bmp(red: u8) -> Vec<u8> {
+        let mut bytes = vec![0; 58];
+        bytes[..2].copy_from_slice(b"BM");
+        bytes[2..6].copy_from_slice(&58u32.to_le_bytes());
+        bytes[10..14].copy_from_slice(&54u32.to_le_bytes());
+        bytes[14..18].copy_from_slice(&40u32.to_le_bytes());
+        bytes[18..22].copy_from_slice(&1u32.to_le_bytes());
+        bytes[22..26].copy_from_slice(&1u32.to_le_bytes());
+        bytes[26..28].copy_from_slice(&1u16.to_le_bytes());
+        bytes[28..30].copy_from_slice(&24u16.to_le_bytes());
+        bytes[56] = red;
+        bytes
+    }
+
+    struct TestDir(std::path::PathBuf);
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn a_plain_file_needs_no_key() {

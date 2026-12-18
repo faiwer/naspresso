@@ -34,7 +34,7 @@ pub struct Config {
     /// AVIF encoding speed of previews, `1..=10`, slowest to fastest.
     /// `PREVIEW_SPEED` env var.
     pub preview_speed: u8,
-    /// How many previews may render at once; the rest wait in order.
+    /// How many thumbnail bundles may render at once; the rest wait in order.
     /// `PREVIEW_WORKERS` env var.
     pub preview_workers: NonZeroUsize,
 }
@@ -44,6 +44,11 @@ pub struct Config {
 pub struct NpeSealKey([u8; 32]);
 
 impl NpeSealKey {
+    #[cfg(test)]
+    pub(crate) fn for_test() -> Self {
+        Self([0; 32])
+    }
+
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }

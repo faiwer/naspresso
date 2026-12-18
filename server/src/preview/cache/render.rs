@@ -4,8 +4,8 @@ use std::{fs, io, path::Path};
 
 use crypto::ContentError;
 use media::preview::{
-    Peek, PreviewError, Rendered, classify_peek_file, classify_peek_reader, render_box_file,
-    render_box_reader, render_reader,
+    Peek, PreviewError, PreviewSize, Rendered, classify_peek_file, classify_peek_reader,
+    render_box_file, render_box_reader, render_reader,
 };
 
 use super::error::PreviewCacheError;
@@ -43,16 +43,20 @@ pub(super) fn render_at(
     }
 }
 
-pub(super) fn render_npe(
-    npe_file_path: &Path,
-    key: &::crypto::Key,
-    decrypted_name: &str,
+pub(super) fn render_preview(
+    path: &Path,
+    size: PreviewSize,
     quality: f32,
     speed: u8,
+    npe: Option<(::crypto::Key, String)>,
 ) -> Result<Rendered, PreviewCacheError> {
-    let file = open_source(npe_file_path)?;
-    let reader = ::crypto::ContentFile::open(key, file).map_err(sealed_err)?;
-    render_reader(Path::new(decrypted_name), reader, quality, speed).map_err(sealed_io_err)
+    if let Some((key, name)) = npe {
+        let file = open_source(path)?;
+        let reader = ::crypto::ContentFile::open(&key, file).map_err(sealed_err)?;
+        render_reader(Path::new(&name), reader, size, quality, speed).map_err(sealed_io_err)
+    } else {
+        media::preview::render(path, size, quality, speed).map_err(PreviewCacheError::from)
+    }
 }
 
 /// A regular file, without following a symlink that replaced it.

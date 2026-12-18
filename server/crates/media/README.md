@@ -11,9 +11,9 @@ kind from its headers alone, and AVIF previews of images.
   `ImageMetadata`: upright size, `Hdr` kind and whether it's animated. Never
   fails: what can't be read is typed by extension. Only files named like images
   are opened, as regular files (no symlinks or FIFOs), with read-ahead off.
-- `preview::render(path, quality, speed) -> Rendered`: AVIFs of the image at
-  128, 256 and 512 px on the longest side, never upscaled. Blocking and
-  CPU-bound.
+- `preview::render(path, size, quality, speed) -> Rendered`: either the
+  128/256/512 thumbnail pyramid or one large AVIF (1024, 1536, 2048, or 2880
+  px on the longest side). Never upscales. Blocking and CPU-bound.
 
 ## Probing
 

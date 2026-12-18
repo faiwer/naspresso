@@ -55,14 +55,19 @@ impl Rendered {
     }
 }
 
-/// Previews of every size from the image at `path`, at AVIF `quality`
+/// A large preview or the thumbnail pyramid from the image at `path`, at AVIF `quality`
 /// `1..=100` and `speed` `1..=10`, slowest to fastest. Blocks: decoding and
 /// encoding are CPU-bound.
-pub fn render(path: &Path, quality: f32, speed: u8) -> Result<Rendered, PreviewError> {
+pub fn render(
+    path: &Path,
+    size: PreviewSize,
+    quality: f32,
+    speed: u8,
+) -> Result<Rendered, PreviewError> {
     let Some(probe) = probe_file(path)? else {
         return Err(PreviewError::UnsupportedFormat("application/octet-stream"));
     };
-    render_probed(&probe, &fs::read(path)?, quality, speed)
+    render_probed(&probe, &fs::read(path)?, size, quality, speed)
 }
 
 /// [`render`] for an image already open at the start of `reader`. `name`
@@ -70,6 +75,7 @@ pub fn render(path: &Path, quality: f32, speed: u8) -> Result<Rendered, PreviewE
 pub fn render_reader<R: Read + Seek>(
     name: &Path,
     mut reader: R,
+    size: PreviewSize,
     quality: f32,
     speed: u8,
 ) -> Result<Rendered, PreviewError> {
@@ -79,23 +85,27 @@ pub fn render_reader<R: Read + Seek>(
     let Some(probe) = probe_reader(name, &mut buffered)? else {
         return Err(PreviewError::UnsupportedFormat("application/octet-stream"));
     };
-    render_probed(&probe, &bytes, quality, speed)
+    render_probed(&probe, &bytes, size, quality, speed)
 }
 
-/// Thumbnail pyramid: keys are `PreviewSize` 512, 256, 128 (largest first).
-/// `fit` is longest-side and does not upscale.
 fn render_probed(
     probe: &Probe,
     bytes: &[u8],
+    size: PreviewSize,
     quality: f32,
     speed: u8,
 ) -> Result<Rendered, PreviewError> {
+    let sizes = if size.is_thumbnail() {
+        &PreviewSize::THUMBNAILS[..]
+    } else {
+        std::slice::from_ref(&size)
+    };
     Ok(Rendered::new(render_at(
         probe,
         bytes,
         quality,
         speed,
-        &PreviewSize::DESCENDING,
+        sizes,
         |width, height, size| fit(width, height, size.px()),
     )?))
 }
