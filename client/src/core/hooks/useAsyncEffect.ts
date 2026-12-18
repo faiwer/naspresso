@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 
 import { trackError } from "../errors/trackError";
 
@@ -25,7 +25,25 @@ export const useAsyncEffect = (
   fn: AsyncEffectCallback,
   deps?: unknown[],
 ): void => {
-  useEffect(() => {
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps -- The caller controls when the effect reruns.
+  useEffect(createEffectSetup(fn, "useAsyncEffect"), deps);
+};
+
+/** Like {@link useAsyncEffect}, but runs its setup in the layout phase. */
+export const useAsyncLayoutEffect = (
+  fn: AsyncEffectCallback,
+  deps?: unknown[],
+): void => {
+  // oxlint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps -- The caller controls when the effect reruns.
+  useLayoutEffect(createEffectSetup(fn, "useAsyncLayoutEffect"), deps);
+};
+
+const createEffectSetup =
+  (
+    fn: AsyncEffectCallback,
+    origin: "useAsyncEffect" | "useAsyncLayoutEffect",
+  ) =>
+  () => {
     const controller = new AbortController();
     const result = fn(controller.signal);
 
@@ -35,7 +53,7 @@ export const useAsyncEffect = (
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
-        trackError(err, { feature: "unknown", origin: "useAsyncEffect" });
+        trackError(err, { feature: "unknown", origin });
       });
     }
 
@@ -45,6 +63,4 @@ export const useAsyncEffect = (
         result();
       }
     };
-    // eslint-disable-next-line react/exhaustive-deps
-  }, deps);
-};
+  };

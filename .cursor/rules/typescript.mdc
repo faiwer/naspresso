@@ -57,6 +57,10 @@ alwaysApply: true
 
 ## React
 
+- Use blank lines to separate logical groups inside components and hooks:
+  state and refs, distinct callbacks, effects, and the return. Keep closely
+  related statements together. Within a longer callback, separate setup from
+  the main logic when they are distinct steps.
 - `react` is `@faiwer/react` (aliased in `package.json`). It lacks some
   newer APIs (`use`, `useOptimistic`, …): check before relying on one.
   Third-party React libraries are pinned to versions already proven in

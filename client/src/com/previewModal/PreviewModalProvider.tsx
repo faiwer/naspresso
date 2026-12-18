@@ -1,9 +1,8 @@
-import { useMemo, useState, useStableCallback, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
-import type { StorageFile } from "../../api/storage.io";
-import { nullthrows } from "../../core/helpers/nullthrows";
-import { PreviewModalContext, type PreviewSession } from "./context";
+import { PreviewModalContext } from "./context";
 import { PreviewModal } from "./PreviewModal";
+import { usePreviewSession } from "./usePreviewSession";
 
 type PreviewModalProviderProps = {
   children: ReactNode;
@@ -13,14 +12,7 @@ type PreviewModalProviderProps = {
 export const PreviewModalProvider = ({
   children,
 }: PreviewModalProviderProps) => {
-  const [session, setSession] = useState<PreviewSession | null>(null);
-  const openPreviewModal = useStableCallback(
-    (files: StorageFile[], initialPos: number, segments: string[]) => {
-      nullthrows(files[initialPos], "File not found");
-      setSession({ files, initialPos, segments });
-    },
-  );
-  const close = useStableCallback(() => setSession(null));
+  const { session, openPreviewModal, close } = usePreviewSession();
   const api = useMemo(() => ({ openPreviewModal }), [openPreviewModal]);
 
   return (
