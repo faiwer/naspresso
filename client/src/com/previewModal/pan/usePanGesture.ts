@@ -1,6 +1,7 @@
 import { useRef } from "react";
 
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
+import { type Velocity } from "../velocity";
 import {
   gestureAfterLift,
   calcPanBy,
@@ -22,8 +23,8 @@ type UsePanGestureArgs = {
   cancelPendingSwipe: () => boolean;
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
-  /** Springs the stored zoom back inside the legal scale and pan. */
-  onZoomPanRelease: () => void;
+  onZoomPanRelease: (velocity: Velocity | null) => void;
+  stopInertia: () => void;
   /** True while the zoom-pan spring is running, so a new touch would jump. */
   zoomPanReleasing: boolean;
   maxScale: number;
@@ -41,6 +42,7 @@ export const usePanGesture = ({
   zoomPanRef,
   setZoomPan,
   onZoomPanRelease,
+  stopInertia,
   zoomPanReleasing,
   maxScale,
   fitted,
@@ -70,6 +72,7 @@ export const usePanGesture = ({
     if (count == null) return;
 
     if (count === 1) {
+      stopInertia();
       // One-finger pan is available only when zoomed in.
       if (zoomPanRef.current.scale <= 1) return;
 
@@ -97,12 +100,19 @@ export const usePanGesture = ({
       if (event.pointerId !== activeGesture.pointerId) return;
 
       event.stopPropagation();
+      activeGesture.velocity.record(event);
       const next = calcPanBy(activeGesture, event, zoomPanRef.current.scale);
       // `null` means the finger hasn't reached the drag threshold yet.
       if (next) {
         // Once the threshold is reached, returning near the starting point
         // must not interrupt the pan.
         activeGesture.live = true;
+        if (
+          event.clientX !== activeGesture.x ||
+          event.clientY !== activeGesture.y
+        ) {
+          activeGesture.moved = true;
+        }
         setZoomPan(next);
       }
       return;
@@ -135,11 +145,18 @@ export const usePanGesture = ({
       activeGesture.kind,
       remaining,
       zoomPanRef.current,
+      event.timeStamp,
     );
     if (!gesture.current) {
       // No active gesture. Swipe becomes available once the picture is
       // at scale 1 and any spring animation has finished.
-      onZoomPanRelease();
+      const velocity =
+        event.type === "pointerup" &&
+        activeGesture.kind === "pan" &&
+        activeGesture.moved
+          ? activeGesture.velocity.release(event)
+          : null;
+      onZoomPanRelease(velocity);
     }
   };
 

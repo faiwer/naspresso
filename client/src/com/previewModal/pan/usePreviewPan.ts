@@ -42,6 +42,7 @@ export const usePreviewPan = ({
     zoomPanRef: zoom.zoomPanRef,
     setZoomPan: zoom.setZoomPan,
     onZoomPanRelease: zoom.onRelease,
+    stopInertia: zoom.stopInertia,
     zoomPanReleasing: zoom.releasing,
     maxScale: zoom.maxScale,
     fitted,

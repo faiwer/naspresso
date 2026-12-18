@@ -352,6 +352,114 @@ describe("pointer ownership", () => {
   });
 });
 
+describe("inertial pan", () => {
+  const advance = () => act(() => void vi.advanceTimersToNextFrame());
+  const setup = async () => {
+    vi.useFakeTimers({
+      toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"],
+    });
+    onTestFinished(() => void vi.useRealTimers());
+    const frame = await mount();
+    await frame.zoomIn();
+    await frame.down(1, 100, 0);
+    await frame.move(1, 120, 18);
+    return frame;
+  };
+
+  it("stops on first contact and stays stopped after a tap", async () => {
+    const frame = await setup();
+    await frame.up(1, 120, 20);
+    await advance();
+    frame.expectTransform(2, 20 + 250 * (1 - Math.exp(-16 / 250)));
+    const stopped = frame.pan().transform;
+    await frame.down(1, 150);
+    await advance();
+    await frame.up(1, 150);
+    await advance();
+    expect(frame.pan().transform).toBe(stopped);
+  });
+
+  it("re-grabs the moving image and lets a second finger start a pinch", async () => {
+    const frame = await setup();
+    await frame.up(1, 120, 20);
+    await advance();
+    await frame.down(1, 140);
+    await frame.move(1, 150);
+    await advance();
+    frame.expectTransform(2, 20 + 250 * (1 - Math.exp(-16 / 250)) + 10);
+    await frame.down(2, 250);
+    await frame.move(2, 300);
+    expect(frame.pan().transform).toContain("scale(3)");
+  });
+
+  it("uses only fresh movement after a pinch handoff", async () => {
+    const frame = await setup();
+    await frame.down(2, 220, 30);
+    await frame.up(2, 220, 500);
+    await frame.move(1, 110, 510);
+    await frame.up(1, 110, 520);
+    await advance();
+    frame.expectTransform(2, 10 - 125 * (1 - Math.exp(-16 / 250)));
+  });
+
+  it("follows a late reversal instead of the total displacement", async () => {
+    const frame = await setup();
+    await frame.move(1, 180, 200);
+    // reverses direction, moving left by 20 px
+    await frame.move(1, 160, 218);
+    await frame.up(1, 160, 220);
+    await advance();
+    // The overall displacement is +60 px (right), but the release velocity is −1 px/ms (left).
+    frame.expectTransform(2, 60 - 250 * (1 - Math.exp(-16 / 250)));
+  });
+
+  it.each(["cancel", "pause", "reduce", "pinch"])(
+    "skips momentum on %s",
+    async (reason) => {
+      const frame = await setup();
+
+      if (reason === "reduce") {
+        vi.stubGlobal("matchMedia", () => ({ matches: true }));
+        onTestFinished(() => void vi.unstubAllGlobals());
+      }
+      if (reason === "pinch") {
+        await frame.down(2, 220, 19);
+        await frame.up(2, 220, 20);
+      }
+
+      if (reason === "cancel") {
+        await frame.cancel(1, 120, 20);
+      } else {
+        await frame.up(
+          1,
+          reason === "pinch" ? 122 : 120,
+          reason === "pause" ? 200 : 22,
+        );
+      }
+
+      await advance();
+      frame.expectTransform(2, 20);
+    },
+  );
+
+  it.each(["resize", "navigate"])(
+    "cancels the next frame on %s",
+    async (change) => {
+      const frame = await setup();
+      await frame.up(1, 120, 20);
+      await advance();
+      if (change === "resize") {
+        await frame.resize(420, 400);
+      } else {
+        await frame.navigate(1);
+      }
+      const stopped = frame.pan().transform;
+      await advance();
+      expect(frame.pan().transform).toBe(stopped);
+    },
+  );
+});
+
 const mount = async () => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -407,18 +515,20 @@ const mount = async () => {
   frame.hasPointerCapture = (id) => captured.has(id);
   frame.releasePointerCapture = (id) => void captured.delete(id);
 
-  const touch = (type: string) => (pointerId: number, clientX: number) =>
-    act(() => {
-      frame.dispatchEvent(
-        new PointerEvent(type, {
+  const touch =
+    (type: string) =>
+    (pointerId: number, clientX: number, timeStamp = 0) =>
+      act(() => {
+        const event = new PointerEvent(type, {
           pointerType: "touch",
           pointerId,
           clientX,
           clientY: 200,
           bubbles: true,
-        }),
-      );
-    });
+        });
+        Object.defineProperty(event, "timeStamp", { value: timeStamp });
+        frame.dispatchEvent(event);
+      });
   const down = touch("pointerdown");
   const move = touch("pointermove");
   const up = touch("pointerup");

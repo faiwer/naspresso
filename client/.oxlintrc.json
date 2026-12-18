@@ -9,6 +9,7 @@
     "react/exhaustive-deps": "error",
     "react/react-in-jsx-scope": "off",
     "react/set-state-in-effect": "off",
+    "unicorn/consistent-function-scoping": "off",
     "no-shadow": "off"
   },
   "env": {

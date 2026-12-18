@@ -1,4 +1,5 @@
 import { DRAG_THRESHOLD_PX } from "../swipe/gesture";
+import { trackVelocity, type VelocityTracker } from "../velocity";
 import { type Pan, type ZoomPan } from "./zoomPan";
 
 export type PanDrag = {
@@ -9,12 +10,18 @@ export type PanDrag = {
   y: number;
   /** True once the drag threshold is reached or when continuing a pinch as a pan. */
   live: boolean;
+  /** True once the picture has actually been panned with one finger.
+   * Unlike `live`, stays false immediately after a pinch ends.
+   * Required to start inertia on release. */
+  moved: boolean;
+  velocity: VelocityTracker;
 };
 
 export const startPanGesture = (
   event: PointerEvent,
   pan: Pan,
   live: boolean,
+  time = event.timeStamp,
 ): PanDrag => ({
   kind: "pan",
   pointerId: event.pointerId,
@@ -22,6 +29,8 @@ export const startPanGesture = (
   x: event.clientX,
   y: event.clientY,
   live,
+  moved: false,
+  velocity: trackVelocity(event, time),
 });
 
 /** The zoom after this move. `null` until the finger passes the drag threshold. */
@@ -52,6 +61,7 @@ export const gestureAfterLift = (
   kind: "pan" | "pinch",
   remaining: PointerEvent[],
   zoom: ZoomPan,
+  liftTime: number,
 ): PanDrag | null => {
   const [finger] = remaining;
   if (
@@ -64,6 +74,7 @@ export const gestureAfterLift = (
     return null;
   }
 
-  // Start a pan gesture if possible.
-  return startPanGesture(finger, zoom.pan, true);
+  // Continue the pinch as a one-finger pan without a drag threshold.
+  // Measure velocity from the moment the other finger lifted.
+  return startPanGesture(finger, zoom.pan, true, liftTime);
 };

@@ -2,7 +2,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { isDeepEqual } from "../../../core/helpers/object";
+import { type Velocity } from "../velocity";
+import { startInertia } from "./inertia";
 import {
+  getPanLimit,
   getCenterFrameTransform,
   clampZoomPan,
   getMaxScale,
@@ -31,6 +34,14 @@ export const useZoomFrame = ({
   // Keep both values raw so switching gestures never applies resistance twice.
   const [zoomPan, setZoomPan] = useState(REST);
   const zoomPanRef = useRef(REST);
+  // RaF id for the inertia animation
+  const inertiaFrame = useRef<number | null>(null);
+
+  const stopInertia = () => {
+    if (inertiaFrame.current == null) return;
+    cancelAnimationFrame(inertiaFrame.current);
+    inertiaFrame.current = null;
+  };
 
   // True while the zoom-pan spring is running
   const [releasing, setReleasing] = useState(false);
@@ -38,6 +49,18 @@ export const useZoomFrame = ({
 
   const maxScale = getMaxScale(natural.width, fitted.width);
   const shown = rubberZoomPan(zoomPan, maxScale, fitted, viewport);
+
+  useLayoutEffect(
+    () => stopInertia,
+    [
+      pos,
+      viewport.width,
+      viewport.height,
+      fitted.width,
+      fitted.height,
+      maxScale,
+    ],
+  );
 
   useLayoutEffect(() => {
     zoomPanRef.current = zoomPan;
@@ -73,12 +96,38 @@ export const useZoomFrame = ({
   };
 
   /** The user lifted their finger(s). */
-  const onRelease = () => {
+  const onRelease = (velocity: Velocity | null) => {
     const current = zoomPanRef.current;
     const target = clampZoomPan(current, maxScale, fitted, viewport);
+
     if (isDeepEqual(current, target)) {
-      // Both scale and pan are already within limits. Nothing to animate.
+      // Both pan and scale are within bounds. No spring is needed,
+      // but inertia may still apply.
+
       zoomedRef.current = target.scale > 1;
+
+      // Inertia requires a one-finger pan on a zoomed picture.
+      if (!velocity || target.scale <= 1) return;
+
+      const sample = startInertia(
+        target.pan,
+        velocity,
+        getPanLimit(fitted, viewport, target.scale),
+      );
+      if (
+        // null when velocity is too low
+        !sample ||
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      )
+        return;
+
+      const start = performance.now();
+      const tick = (now: number) => {
+        const { pan, done } = sample(Math.max(0, now - start));
+        onChange({ scale: target.scale, pan });
+        inertiaFrame.current = done ? null : requestAnimationFrame(tick);
+      };
+      inertiaFrame.current = requestAnimationFrame(tick);
       return;
     }
 
@@ -104,6 +153,7 @@ export const useZoomFrame = ({
     zoomPanRef,
     setZoomPan: onChange,
     onRelease,
+    stopInertia,
     maxScale,
   };
 };
