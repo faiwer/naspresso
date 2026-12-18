@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { getOriginalEntryName } from "../../../api/storage";
 import { rootFontSize } from "../../../core/helpers/browser";
+import { nullthrows } from "../../../core/helpers/nullthrows";
+import { updateIfChanged } from "../../../core/helpers/object";
 import {
   PreviewQueueProvider,
   usePreviewQueue,
@@ -29,30 +31,30 @@ export const StorageMasonry = ({
 }: StorageViewProps) => {
   const queue = usePreviewQueue(scrollContainer);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ width: 0, rem: 16 });
+  const [box, setBox] = useState({ width: 0, rem: 16, compactPortrait: false });
 
-  useLayoutEffect(() => {
-    const root = rootRef.current!;
+  useLayoutEffect((signal) => {
+    const root = nullthrows(rootRef.current);
+    const portraitQuery = window.matchMedia(COMPACT_PORTRAIT_QUERY);
 
     const update = () => {
       const width = root.clientWidth;
       const rem = rootFontSize();
-      setBox((prev) =>
-        prev.width === width && prev.rem === rem ? prev : { width, rem },
-      );
+      const compactPortrait = portraitQuery.matches;
+      setBox((prev) => updateIfChanged(prev, { width, rem, compactPortrait }));
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(root);
+    portraitQuery.addEventListener("change", update, { signal });
+
     return () => observer.disconnect();
   }, []);
 
-  const { width, rem } = box;
-  const columnCount = masonryColumnCount(
-    width,
-    MASONRY_MIN_COLUMN_REM * rem,
-    MASONRY_GAP_PX,
-  );
+  const { width, rem, compactPortrait } = box;
+  const columnCount = compactPortrait
+    ? 2
+    : masonryColumnCount(width, MASONRY_MIN_COLUMN_REM * rem, MASONRY_GAP_PX);
   const columnWidth =
     (width - MASONRY_GAP_PX * (columnCount - 1)) / columnCount;
   const { columns, heights } = useMemo(
@@ -95,3 +97,5 @@ export const StorageMasonry = ({
     </PreviewQueueProvider>
   );
 };
+
+const COMPACT_PORTRAIT_QUERY = "(orientation: portrait) and (width < 61.25rem)";
