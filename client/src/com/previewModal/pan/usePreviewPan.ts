@@ -1,4 +1,6 @@
+import { useMousePan } from "./useMousePan";
 import { usePanGesture } from "./usePanGesture";
+import { useWheelZoom } from "./useWheelZoom";
 import { useZoomFrame } from "./useZoomFrame";
 import { type Size } from "./zoomPan";
 
@@ -18,7 +20,7 @@ type UsePreviewPanArgs = {
   isZoomedRef: { current: boolean };
 };
 
-/** Pinch-zoom and one-finger pan for the center frame. Touch only. */
+/** Coordinate touch and desktop input on the center frame. */
 export const usePreviewPan = ({
   pos,
   swipeReleasing,
@@ -49,13 +51,61 @@ export const usePreviewPan = ({
     viewport,
   });
 
+  const desktop = {
+    pos,
+    viewport,
+    fitted,
+    zoomPanRef: zoom.zoomPanRef,
+    setZoomPan: zoom.setZoomPan,
+    // Determines if the desktop input is allowed.
+    tryBeginDesktopInput: () => {
+      if (
+        swipeReleasing ||
+        zoom.releasing ||
+        gesture.hasTouches() ||
+        !cancelPendingSwipe()
+      )
+        return false;
+
+      // Ok, start the desktop input.
+      zoom.stopInertia();
+      return true;
+    },
+  };
+  const mouse = useMousePan(desktop);
+  const isPinching = useWheelZoom({ ...desktop, maxScale: zoom.maxScale });
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.pointerType === "mouse") {
+      return mouse.onPointerDown(event);
+    }
+
+    if (mouse.isActive() || isPinching()) {
+      event.stopPropagation();
+      return;
+    }
+
+    gesture.onPointerDown(event);
+  };
+
+  const onPointerMove = (event: PointerEvent) =>
+    event.pointerType === "mouse"
+      ? mouse.onPointerMove(event)
+      : gesture.onPointerMove(event);
+
+  const onPointerUp = (event: PointerEvent) =>
+    event.pointerType === "mouse"
+      ? mouse.onPointerUp(event)
+      : gesture.onPointerUp(event);
+
   return {
+    cursor: zoom.zoomed ? (mouse.pressed ? "grabbing" : "grab") : "auto",
     transform: zoom.transform,
     releasing: zoom.releasing,
     onSettled: zoom.onSettled,
-    onPointerDown: gesture.onPointerDown,
-    onPointerMove: gesture.onPointerMove,
-    onPointerUp: gesture.onPointerUp,
-    onPointerCancel: gesture.onPointerCancel,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel: onPointerUp,
   };
 };

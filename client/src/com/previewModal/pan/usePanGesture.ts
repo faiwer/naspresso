@@ -161,6 +161,7 @@ export const usePanGesture = ({
   };
 
   return {
+    hasTouches: () => pointers.size > 0,
     onPointerDown,
     onPointerMove,
     onPointerUp,

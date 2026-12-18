@@ -168,7 +168,7 @@ export const PreviewStrip = ({
         file={centerFile}
         segments={segments}
         side="center"
-        style={centerMotionStyle}
+        style={{ ...centerMotionStyle, cursor: pan.cursor }}
         ref={centerFrameRef}
         onTransitionEnd={pan.onSettled}
         enabled

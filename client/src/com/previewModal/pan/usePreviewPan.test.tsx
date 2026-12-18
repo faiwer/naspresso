@@ -2,12 +2,12 @@ import { createRoot, useLayoutEffect, useState } from "react";
 import { act } from "react/testing";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import type { StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { fittedSize } from "../fittedSize";
 import { rubberBand } from "../rubberBand";
+import { usePreviewSwipe } from "../swipe/usePreviewSwipe";
 import { usePreviewPan } from "./usePreviewPan";
-
-vi.mock("../swipe/gesture", () => ({ DRAG_THRESHOLD_PX: 8 }));
 
 describe("usePreviewPan", () => {
   it("applies the threshold only until the first drag, even when returning to the start", async () => {
@@ -352,6 +352,140 @@ describe("pointer ownership", () => {
   });
 });
 
+describe("desktop gestures", () => {
+  it("consumes horizontal scroll and clamps wheel zoom around the cursor", async () => {
+    const frame = await mount();
+
+    // Horizontal scroll is consumed without moving or scaling the picture.
+    await frame.wheel({ deltaX: 100 });
+    expect(frame.pan().transform).toBeNull();
+
+    // At 4×, keeping the point 50px right of center under the cursor
+    // requires moving the picture 4 × 50 − 50 = 150px to the left.
+    await frame.wheel({ deltaY: -2000, clientX: 250 });
+
+    // Scrolling further at the limit must not re-anchor to the new cursor.
+    await frame.wheel({ deltaY: -100 });
+    frame.expectTransform(4, -150);
+
+    // Scrolling past 1× leaves the picture centered and swipe available.
+    await frame.wheel({ deltaY: 2000 });
+    await frame.wheel({ deltaY: 100 });
+    expect(frame.pan().transform).toBeNull();
+    await frame.down(1, 200);
+    await frame.move(1, 100);
+    await frame.up(1, 100);
+    await frame.settleSwipe();
+    expect(frame.pos()).toBe(1);
+  });
+
+  it.each([
+    [0, -400],
+    [1, -25],
+    [2, -1],
+  ])("normalizes wheel mode %i", async (deltaMode, deltaY) => {
+    const frame = await mount();
+
+    // 400px, 25 lines of 16px and one viewport all give four 1.2× steps.
+    await frame.wheel({ deltaMode, deltaY });
+    frame.expectTransform(Math.exp(4 * Math.log(1.2)), 0);
+  });
+
+  it("uses cumulative Safari scale and ignores duplicate wheels until gestureend", async () => {
+    const frame = await mount();
+
+    // Both scales are relative to the start, so the result is 2×, not 3×.
+    await frame.gesture("gesturestart", 1);
+    await frame.gesture("gesturechange", 1.5);
+    await frame.gesture("gesturechange", 2);
+
+    // A wheel event for the same pinch must not apply the zoom twice.
+    await frame.wheel({ ctrlKey: true, deltaY: -100 });
+    frame.expectTransform(2, 0);
+
+    // After gestureend the same wheel delta takes us to the 4× cap.
+    await frame.gesture("gestureend", 2);
+    await frame.wheel({ ctrlKey: true, deltaY: -100 });
+    frame.expectTransform(4, 0);
+  });
+
+  it("reverses immediately and tracks the latest cursor through 1× while pressed", async () => {
+    const frame = await mount();
+
+    // At 1× the cursor moves but the picture stays put.
+    await frame.mouse("pointerdown", 100);
+    await frame.mouse("pointermove", 200);
+    expect(frame.pan().transform).toBeNull();
+
+    // Zoom without releasing the button, then drag 100px past the edge.
+    await frame.wheel({ deltaY: -2000 });
+    expect(frame.pan().cursor).toBe("grabbing");
+    await frame.mouse("pointermove", 900);
+    frame.expectTransform(4, 600);
+
+    // The first 5px back count immediately despite the 100px overshoot.
+    await frame.mouse("pointermove", 895);
+    frame.expectTransform(4, 595);
+
+    // Moving back to the center at 1× resets the drag origin to x=200.
+    await frame.wheel({ deltaY: 2000 });
+    await frame.mouse("pointermove", 200);
+
+    // Only the 10px traveled after zooming back in should count.
+    await frame.wheel({ deltaY: -2000 });
+    await frame.mouse("pointermove", 210);
+
+    await frame.mouse("pointerup", 210);
+    frame.expectTransform(4, 10);
+    expect(frame.pan().cursor).toBe("grab");
+    expect(frame.captured.size).toBe(0);
+    expect(frame.pan().releasing).toBe(false);
+  });
+
+  it.each(["lostpointercapture", "pointercancel", "navigate"])(
+    "ends mouse capture on %s",
+    async (reason) => {
+      const frame = await mount();
+      await frame.mouse("pointerdown", 100);
+      expect(frame.captured.has(9)).toBe(true);
+
+      // The drag ends without a pointerup.
+      if (reason === "navigate") {
+        await frame.navigate(1);
+      } else {
+        await frame.mouse(reason, 100);
+      }
+      expect(frame.captured.size).toBe(0);
+
+      // Once zoomed, a stale drag would move the picture 50px to the right.
+      await frame.wheel({ deltaY: -2000 });
+      await frame.mouse("pointermove", 150);
+      frame.expectTransform(4, 0);
+    },
+  );
+
+  it("keeps touches and desktop drags exclusive and respects swipe ownership", async () => {
+    const frame = await mount();
+
+    // The first finger blocks desktop input even before it starts a swipe.
+    await frame.down(1, 150);
+    await frame.wheel({ deltaY: -100 });
+    await frame.mouse("pointerdown", 100);
+    expect(frame.captured).toEqual(new Set([1]));
+    await frame.up(1, 150);
+
+    // A swipe past its threshold refuses to yield to wheel zoom.
+    frame.cancelPendingSwipe.mockReturnValueOnce(false);
+    await frame.wheel({ deltaY: -100 });
+    expect(frame.pan().transform).toBeNull();
+
+    // With the mouse down first, the new finger cannot claim capture.
+    await frame.mouse("pointerdown", 100);
+    await frame.down(2, 200);
+    expect(frame.captured).toEqual(new Set([9]));
+  });
+});
+
 describe("inertial pan", () => {
   const advance = () => act(() => void vi.advanceTimersToNextFrame());
   const setup = async () => {
@@ -365,6 +499,25 @@ describe("inertial pan", () => {
     await frame.move(1, 120, 18);
     return frame;
   };
+
+  it.each(["wheel", "drag"])("stops on desktop %s", async (input) => {
+    const frame = await setup();
+
+    // Let the picture coast for one frame before desktop input takes over.
+    await frame.up(1, 120, 20);
+    await advance();
+
+    if (input === "wheel") {
+      await frame.wheel({ deltaY: -100 });
+    } else {
+      await frame.mouse("pointerdown", 100);
+    }
+
+    // The next inertia tick must not overwrite the desktop transform.
+    const stopped = frame.pan().transform;
+    await advance();
+    expect(frame.pan().transform).toBe(stopped);
+  });
 
   it("stops on first contact and stays stopped after a tap", async () => {
     const frame = await setup();
@@ -470,10 +623,23 @@ const mount = async () => {
     host.remove();
   });
 
-  const cancelPendingSwipe = vi.fn(() => true);
   const isZoomedRef = { current: false };
   const natural = { width: 800, height: 800 };
+  const files: StorageFile[] = ["a.jpg", "b.jpg"].map((name) => ({
+    kind: "file",
+    name,
+    originalName: null,
+    size: 1000,
+    mime: "image/jpeg",
+    createdAt: null,
+    modifiedAt: 0,
+    hasPreview: true,
+    image: { ...natural, hdr: "none", animated: false },
+  }));
+  const cancelPendingSwipe = vi.fn(() => currentSwipe.cancelPending());
   let current: ReturnType<typeof usePreviewPan>;
+  let currentSwipe: ReturnType<typeof usePreviewSwipe>;
+  let position = 0;
 
   const initial = { pos: 0, width: 400, height: 400 };
   let update: (changes: Partial<typeof initial>) => void;
@@ -481,34 +647,50 @@ const mount = async () => {
   const Probe = () => {
     const [{ pos, width, height }, setProps] = useState(initial);
     const viewport = { width, height, element: host };
+    const swipe = usePreviewSwipe(
+      files,
+      pos,
+      (pos) => setProps((prev) => ({ ...prev, pos })),
+      viewport,
+      isZoomedRef,
+    );
     const pan = usePreviewPan({
       pos,
       fitted: fittedSize(natural, viewport),
       natural,
       viewport,
-      swipeReleasing: false,
+      swipeReleasing: swipe.settling,
       cancelPendingSwipe,
       isZoomedRef,
     });
 
     useLayoutEffect(() => {
       current = pan;
+      currentSwipe = swipe;
+      position = pos;
       update = (changes) => setProps((prev) => ({ ...prev, ...changes }));
-    }, [pan]);
+    }, [pan, swipe, pos]);
 
     return (
       <div
-        onPointerDown={pan.onPointerDown}
-        onPointerMove={pan.onPointerMove}
-        onPointerUp={pan.onPointerUp}
-        onPointerCancel={pan.onPointerCancel}
-      />
+        onPointerDown={swipe.onPointerDown}
+        onPointerMove={swipe.onPointerMove}
+        onPointerUp={swipe.onPointerUp}
+        onPointerCancel={swipe.onPointerCancel}
+      >
+        <div
+          onPointerDown={pan.onPointerDown}
+          onPointerMove={pan.onPointerMove}
+          onPointerUp={pan.onPointerUp}
+          onPointerCancel={pan.onPointerCancel}
+        />
+      </div>
     );
   };
 
   await act(() => root.render(<Probe />));
 
-  const frame = nullthrows(host.querySelector("div"));
+  const frame = nullthrows(host.querySelector(":scope > div > div"));
 
   const captured = new Set<number>();
   frame.setPointerCapture = (id) => void captured.add(id);
@@ -554,6 +736,42 @@ const mount = async () => {
   };
 
   return {
+    mouse: (type: string, clientX: number) =>
+      act(() => {
+        frame.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "mouse",
+            pointerId: 9,
+            buttons: 1,
+            clientX,
+            clientY: 200,
+            bubbles: true,
+          }),
+        );
+      }),
+    wheel: (init: WheelEventInit) =>
+      act(() => {
+        const event = new WheelEvent("wheel", {
+          clientX: 200,
+          clientY: 200,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        frame.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+      }),
+    gesture: (type: string, scale: number) =>
+      act(() => {
+        const event = new MouseEvent(type, {
+          clientX: 200,
+          clientY: 200,
+          bubbles: true,
+          cancelable: true,
+        });
+        frame.dispatchEvent(Object.assign(event, { scale }));
+        expect(event.defaultPrevented).toBe(true);
+      }),
     down,
     move,
     up,
@@ -575,6 +793,11 @@ const mount = async () => {
     cancelPendingSwipe,
     isZoomedRef,
     pan: () => current,
+    pos: () => position,
     settle: () => act(current.onSettled),
+    settleSwipe: async () => {
+      expect(currentSwipe.settling).toBe(true);
+      await act(currentSwipe.onSettled);
+    },
   };
 };

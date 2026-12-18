@@ -104,6 +104,26 @@ export const focalPan = (
   };
 };
 
+/**
+ * Zoom to the clamped scale, keeping the image point under `focal` stationary
+ * as far as the pan limits allow.
+ */
+export const zoomAt = (
+  current: ZoomPan,
+  requestedScale: number,
+  focal: Pan,
+  maxScale: number,
+  fitted: Size,
+  viewport: Size,
+): ZoomPan => {
+  const scale = clampScale(requestedScale, maxScale);
+  if (scale === current.scale) return current;
+
+  const center = { x: viewport.width / 2, y: viewport.height / 2 };
+  const pan = focalPan(current.pan, current.scale, scale, focal, center);
+  return { scale, pan: clampPan(pan, getPanLimit(fitted, viewport, scale)) };
+};
+
 /** Raw scale and pan relative to the moment the second finger landed. */
 export const pinchZoom = (
   start: ZoomPan & { midpoint: Pan; distance: number },

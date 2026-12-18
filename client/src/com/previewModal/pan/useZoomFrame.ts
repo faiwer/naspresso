@@ -147,6 +147,7 @@ export const useZoomFrame = ({
   };
 
   return {
+    zoomed: shown.scale > 1,
     transform: getCenterFrameTransform(shown, releasing),
     releasing,
     onSettled,

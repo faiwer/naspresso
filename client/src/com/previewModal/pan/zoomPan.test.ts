@@ -13,12 +13,24 @@ import {
   rubberPan,
   rubberScale,
   rubberZoomPan,
+  zoomAt,
   type Pan,
 } from "./zoomPan";
 
 const fitted = { width: 800, height: 400 };
 const viewport = { width: 800, height: 600 };
 const center: Pan = { x: 400, y: 300 };
+
+describe("zoomAt", () => {
+  it("anchors using the capped scale and centers axes that fit", () => {
+    const rest = { scale: 1, pan: { x: 0, y: 0 } };
+    const focal = { x: 500, y: 450 };
+    const next = zoomAt(rest, 8, focal, 2, fitted, viewport);
+    expect(next).toEqual({ scale: 2, pan: { x: -100, y: -100 } });
+    expect(zoomAt(next, 3, center, 2, fitted, viewport)).toBe(next);
+    expect(zoomAt(next, 0.1, focal, 2, fitted, viewport)).toEqual(rest);
+  });
+});
 
 describe("getMaxScale", () => {
   it("is twice the file's pixels relative to the fitted box", () => {
