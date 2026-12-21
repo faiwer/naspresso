@@ -4,12 +4,27 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
-import { usePreviewModalContextX } from "./context";
+import {
+  usePreviewModalContextX,
+  type PreviewHandle,
+  type PreviewSession,
+} from "./context";
 import { PreviewModalProvider } from "./PreviewModalProvider";
 
 vi.mock("./PreviewModal", () => ({
-  PreviewModal: ({ onClose }: { onClose: () => void }) => (
-    <button className="close" onClick={onClose} />
+  PreviewModal: ({
+    session,
+    onRequestMore,
+    onClose,
+  }: {
+    session: PreviewSession;
+    onRequestMore: () => void;
+    onClose: () => void;
+  }) => (
+    <div className="modal" data-session={JSON.stringify(session)}>
+      <button className="more" onClick={onRequestMore} />
+      <button className="close" onClick={onClose} />
+    </div>
   ),
 }));
 
@@ -53,7 +68,93 @@ describe("preview fullscreen", () => {
   });
 });
 
-const mount = async (coarse = true) => {
+describe("preview handle", () => {
+  it("asks once per request and applies append, fail and end", async () => {
+    const preview = await mount(false);
+    await preview.open();
+    // With `onNearEnd` given, more files may follow the opened one.
+    expect(preview.session()).toMatchObject({
+      hasMore: true,
+      isLoading: false,
+    });
+
+    // The second request comes while the first is pending, so the caller
+    // hears about it once.
+    await preview.requestMore();
+    await preview.requestMore();
+    expect(preview.onNearEnd).toHaveBeenCalledOnce();
+    expect(preview.session().isLoading).toBe(true);
+
+    // The caller answers with a file: it's added after the last one.
+    await act(() => preview.handle().append([other]));
+    expect(names(preview.session().files)).toEqual(["photo.jpg", "other.jpg"]);
+    expect(preview.session().isLoading).toBe(false);
+
+    // A failed request stops the loading, but more files may still follow.
+    await preview.requestMore();
+    await act(() => preview.handle().fail());
+    expect(preview.session()).toMatchObject({
+      hasMore: true,
+      isLoading: false,
+    });
+
+    // The caller has nothing more.
+    await preview.requestMore();
+    expect(preview.onNearEnd).toHaveBeenCalledTimes(3);
+    await act(() => preview.handle().end());
+    expect(preview.session()).toMatchObject({
+      hasMore: false,
+      isLoading: false,
+    });
+
+    // So later requests don't reach it.
+    await preview.requestMore();
+    expect(preview.onNearEnd).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps updates made before fullscreen resolves", async () => {
+    const preview = await mount();
+    await preview.open();
+    // The caller updates the session while the modal waits for fullscreen.
+    await act(() => {
+      preview.handle().append([other]);
+      preview.handle().end();
+    });
+    expect(preview.isOpen()).toBe(false);
+
+    // The modal shows up with both updates applied.
+    await preview.enterFullscreen();
+    expect(names(preview.session().files)).toEqual(["photo.jpg", "other.jpg"]);
+    expect(preview.session().hasMore).toBe(false);
+  });
+
+  it("has nothing more without onNearEnd", async () => {
+    // The caller passes no `onNearEnd`: the opened files are everything.
+    const preview = await mount(false, false);
+    await preview.open();
+    expect(preview.session().hasMore).toBe(false);
+
+    // There's nobody to ask, so the modal doesn't start loading.
+    await preview.requestMore();
+    expect(preview.session().isLoading).toBe(false);
+  });
+
+  it("calls onClose whether the user or the handle closes it", async () => {
+    // The user closes the modal.
+    const preview = await mount(false);
+    await preview.open();
+    await preview.close();
+    expect(preview.onClose).toHaveBeenCalledOnce();
+
+    // The caller closes it, e.g. on a folder lock.
+    await preview.open();
+    await act(() => preview.handle().close());
+    expect(preview.isOpen()).toBe(false);
+    expect(preview.onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+const mount = async (coarse = true, paged = true) => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -93,12 +194,24 @@ const mount = async (coarse = true) => {
     restore.forEach((reset) => reset());
   });
 
+  const onNearEnd = vi.fn();
+  const onClose = vi.fn();
+  let handle: PreviewHandle | null = null;
+
   const Open = () => {
     const { openPreviewModal } = usePreviewModalContextX();
     return (
       <button
         className="open"
-        onClick={() => openPreviewModal([file], 0, [])}
+        onClick={() => {
+          handle = openPreviewModal({
+            files: [file],
+            initialPos: 0,
+            segments: [],
+            onNearEnd: paged ? onNearEnd : undefined,
+            onClose,
+          });
+        }}
       />
     );
   };
@@ -129,8 +242,20 @@ const mount = async (coarse = true) => {
       act(() => fullscreen.reject(new TypeError("Fullscreen not allowed"))),
     request,
     exit,
+    onNearEnd,
+    onClose,
+    handle: () => nullthrows(handle),
+    requestMore: () => click(".more"),
+    session: (): PreviewSession =>
+      JSON.parse(
+        nullthrows(
+          nullthrows(host.querySelector<HTMLElement>(".modal")).dataset.session,
+        ),
+      ),
   };
 };
+
+const names = (files: StorageFile[]) => files.map((item) => item.name);
 
 const file: StorageFile = {
   kind: "file",
@@ -143,3 +268,5 @@ const file: StorageFile = {
   hasPreview: true,
   image: { width: 800, height: 800, hdr: "none", animated: false },
 };
+
+const other: StorageFile = { ...file, name: "other.jpg" };

@@ -1,9 +1,8 @@
 import { useRef, useStableCallback, useState } from "react";
 
-import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
-import type { PreviewSession } from "./context";
+import type { OpenPreviewArgs, PreviewHandle, PreviewSession } from "./context";
 
 /** Manages the preview session and any fullscreen mode it enters. */
 export const usePreviewSession = () => {
@@ -14,26 +13,10 @@ export const usePreviewSession = () => {
     // The modal must enter the top layer after the fullscreen element.
     await opening.fullscreen;
     if (active.current === opening) {
+      opening.shown = true;
       setSession(opening.session);
     }
   };
-
-  const openPreviewModal = useStableCallback(
-    (files: StorageFile[], initialPos: number, segments: string[]) => {
-      if (active.current) return;
-
-      nullthrows(files[initialPos], "File not found");
-      const session = { files, initialPos, segments };
-      const fullscreen = requestPreviewFullscreen();
-      const opening = (active.current = { fullscreen, session });
-
-      if (fullscreen) {
-        void show(opening);
-      } else {
-        setSession(session);
-      }
-    },
-  );
 
   const release = useStableCallback(() => {
     const { fullscreen } = active.current ?? {};
@@ -42,18 +25,91 @@ export const usePreviewSession = () => {
   });
 
   const close = useStableCallback(() => {
+    const onClose = active.current?.onClose;
     release();
     setSession(null);
+    onClose?.();
+  });
+
+  const updateSession = (
+    opening: PreviewOpening,
+    patch: Partial<PreviewSession>,
+  ) => {
+    opening.session = { ...opening.session, ...patch };
+    if (opening.shown) {
+      setSession(opening.session);
+    }
+  };
+
+  const openPreviewModal = useStableCallback(
+    (args: OpenPreviewArgs): PreviewHandle | null => {
+      // The user managed to click twice before `requestFullscreen` resolved.
+      if (active.current) return null;
+
+      const { files, initialPos, segments, onNearEnd, onClose } = args;
+      nullthrows(files[initialPos], "File not found");
+
+      const fullscreen = requestPreviewFullscreen();
+      const opening: PreviewOpening = (active.current = {
+        fullscreen,
+        shown: fullscreen == null,
+        session: {
+          files,
+          initialPos,
+          segments,
+          hasMore: onNearEnd != null,
+          isLoading: false,
+        },
+        onNearEnd: onNearEnd ?? null,
+        onClose: onClose ?? null,
+      });
+
+      if (fullscreen) {
+        void show(opening);
+      } else {
+        setSession(opening.session);
+      }
+
+      return {
+        append: (more) =>
+          updateSession(opening, {
+            files: [...opening.session.files, ...more],
+            isLoading: false,
+          }),
+        fail: () => updateSession(opening, { isLoading: false }),
+        end: () => updateSession(opening, { hasMore: false, isLoading: false }),
+        close,
+      };
+    },
+  );
+
+  const requestMore = useStableCallback(() => {
+    const opening = active.current;
+    if (opening?.onNearEnd == null) return;
+
+    const { hasMore, isLoading } = opening.session;
+    if (hasMore && !isLoading) {
+      updateSession(opening, { isLoading: true });
+      opening.onNearEnd(); // Not it's up to the caller to fetch more files.
+    }
   });
 
   useAsyncLayoutEffect(() => release, []);
 
-  return { session, openPreviewModal, close };
+  return { session, openPreviewModal, requestMore, close };
 };
 
 type PreviewOpening = {
   fullscreen: Promise<Element | null> | null;
+  /** The modal renders `session`. Until then, updates only change `session`. */
+  shown: boolean;
+  /** The latest session, ahead of state while fullscreen is pending. */
   session: PreviewSession;
+  /** Calls the given callback when the user navigates the modal close to the
+   * last image. */
+  onNearEnd: (() => void) | null;
+  /** Calls the given callback when the preview is closed. */
+  onClose: (() => void) | null;
 };
 
 const requestPreviewFullscreen = () => {

@@ -12,13 +12,19 @@ type PreviewModalProviderProps = {
 export const PreviewModalProvider = ({
   children,
 }: PreviewModalProviderProps) => {
-  const { session, openPreviewModal, close } = usePreviewSession();
+  const { session, openPreviewModal, requestMore, close } = usePreviewSession();
   const api = useMemo(() => ({ openPreviewModal }), [openPreviewModal]);
 
   return (
     <PreviewModalContext.Provider value={api}>
       {children}
-      {session && <PreviewModal session={session} onClose={close} />}
+      {session && (
+        <PreviewModal
+          session={session}
+          onRequestMore={requestMore}
+          onClose={close}
+        />
+      )}
     </PreviewModalContext.Provider>
   );
 };

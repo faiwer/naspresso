@@ -1,11 +1,14 @@
-import { createRoot } from "react";
+import { createRoot, useState } from "react";
 import { act } from "react/testing";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
+import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import type { PreviewSession } from "./context";
 import { PreviewModal } from "./PreviewModal";
 
+import controlsStyles from "./controls/PreviewControls.module.css";
 import frameStyles from "./PreviewFrame.module.css";
 import styles from "./PreviewModal.module.css";
 
@@ -358,6 +361,52 @@ describe("PreviewModal", () => {
   });
 });
 
+describe("PreviewModal paging", () => {
+  it("asks for more within 3 of the last image, once per position", async () => {
+    const modal = await mount(true, false, {
+      names: ["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg"],
+      initialPos: 1,
+      hasMore: true,
+    });
+    expect(modal.onRequestMore).not.toHaveBeenCalled();
+
+    // c.jpg is 3 before f.jpg.
+    await modal.navigate("ArrowRight");
+    expect(modal.onRequestMore).toHaveBeenCalledOnce();
+
+    // A re-render at the same position doesn't ask again.
+    await modal.updateSession(() => ({ isLoading: false }));
+    expect(modal.onRequestMore).toHaveBeenCalledOnce();
+
+    await modal.navigate("ArrowRight");
+    expect(modal.onRequestMore).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for more instead of moving past the last image", async () => {
+    const modal = await mount(true, false, { initialPos: 2, hasMore: true });
+    expect(modal.onRequestMore).toHaveBeenCalledOnce();
+
+    await modal.navigate("ArrowRight");
+    expect(modal.onRequestMore).toHaveBeenCalledTimes(2);
+    expect(modal.picture()).toBe("c.jpg");
+  });
+
+  it("moves onto appended files and drops the + once there are no more", async () => {
+    const modal = await mount(true, false, { initialPos: 2, hasMore: true });
+    expect(modal.counter()).toBe("3 / 3+");
+
+    await modal.appendFiles(["d.jpg"]);
+    expect(modal.counter()).toBe("3 / 4+");
+    await modal.navigate("ArrowRight");
+    expect(modal.picture()).toBe("d.jpg");
+
+    await modal.updateSession(() => ({ hasMore: false }));
+    expect(modal.counter()).toBe("4 / 4");
+  });
+});
+
+type SetSession = (update: (prev: PreviewSession) => PreviewSession) => void;
+
 const getImageBySize = (frame: Element, size: number) =>
   nullthrows(frame.querySelector<HTMLImageElement>(`img[src*="/${size}/"]`));
 
@@ -366,7 +415,17 @@ const loadImage = (image: HTMLImageElement) => {
   return act(() => void image.dispatchEvent(new Event("load")));
 };
 
-const mount = async (animate = true, large = false) => {
+type PagingOptions = {
+  names?: string[];
+  initialPos?: number;
+  hasMore?: boolean;
+};
+
+const mount = async (
+  animate = true,
+  large = false,
+  { names, initialPos = 1, hasMore = false }: PagingOptions = {},
+) => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -379,33 +438,55 @@ const mount = async (animate = true, large = false) => {
     restore();
   });
 
-  const session: PreviewSession = {
-    initialPos: 1,
+  const createFile = (name: string): StorageFile => ({
+    kind: "file",
+    name,
+    originalName: null,
+    size: 1000,
+    mime: "image/jpeg",
+    createdAt: null,
+    modifiedAt: 0,
+    hasPreview: true,
+    image: {
+      width: large ? 4000 : 800,
+      height: large ? 4000 : 800,
+      hdr: "none",
+      animated: false,
+    },
+  });
+
+  const initial: PreviewSession = {
+    initialPos,
     segments: [],
-    files: (large
-      ? ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
-      : ["a.jpg", "b.jpg", "c.jpg"]
-    ).map((name) => ({
-      kind: "file",
-      name,
-      originalName: null,
-      size: 1000,
-      mime: "image/jpeg",
-      createdAt: null,
-      modifiedAt: 0,
-      hasPreview: true,
-      image: {
-        width: large ? 4000 : 800,
-        height: large ? 4000 : 800,
-        hdr: "none",
-        animated: false,
-      },
-    })),
+    hasMore,
+    isLoading: false,
+    files: (
+      names ??
+      (large
+        ? ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
+        : ["a.jpg", "b.jpg", "c.jpg"])
+    ).map(createFile),
   };
 
-  await act(() =>
-    root.render(<PreviewModal session={session} onClose={vi.fn()} />),
-  );
+  const onRequestMore = vi.fn();
+  let setSession: SetSession | null = null;
+
+  const Host = () => {
+    const [session, set] = useState(initial);
+    useAsyncLayoutEffect(() => {
+      setSession = set;
+    }, []);
+
+    return (
+      <PreviewModal
+        session={session}
+        onRequestMore={onRequestMore}
+        onClose={vi.fn()}
+      />
+    );
+  };
+
+  await act(() => root.render(<Host />));
 
   const dialog = nullthrows(host.querySelector("dialog"));
 
@@ -447,7 +528,22 @@ const mount = async (animate = true, large = false) => {
   return {
     track,
     center,
+    onRequestMore,
     picture: () => dialog.getAttribute("aria-label"),
+    counter: () =>
+      nullthrows(dialog.querySelector(`.${controlsStyles.counter}`))
+        .textContent,
+    updateSession: (patch: (prev: PreviewSession) => Partial<PreviewSession>) =>
+      act(() =>
+        nullthrows(setSession)((prev) => ({ ...prev, ...patch(prev) })),
+      ),
+    appendFiles: (more: string[]) =>
+      act(() =>
+        nullthrows(setSession)((prev) => ({
+          ...prev,
+          files: [...prev.files, ...more.map(createFile)],
+        })),
+      ),
     dispatchTransitionEnd,
     changeDpr,
     navigate: async (key: "ArrowLeft" | "ArrowRight") => {

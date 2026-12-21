@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { formatKeyChord } from "../../core/helpers/keyboard";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../core/helpers/object";
+import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import type { PreviewSession } from "./context";
 import { PreviewControls } from "./controls/PreviewControls";
 import { UpgradeIndicator } from "./controls/UpgradeIndicator";
@@ -14,11 +15,17 @@ import styles from "./PreviewModal.module.css";
 
 type PreviewModalProps = {
   session: PreviewSession;
+  /** Asks the caller for files after the last one. */
+  onRequestMore: () => void;
   onClose: () => void;
 };
 
 /** Full-screen preview of one image from `session`. */
-export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
+export const PreviewModal = ({
+  session,
+  onRequestMore,
+  onClose,
+}: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
@@ -34,6 +41,22 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
     zoomedRef,
   );
   const file = nullthrows(session.files[pos]);
+  const isLast = pos === session.files.length - 1;
+
+  const navigate = (delta: -1 | 1) => {
+    if (delta === 1 && isLast) {
+      onRequestMore();
+    } else {
+      swipe.navigate(delta);
+    }
+  };
+
+  // A failed request waits for `pos` to move, so it isn't retried in a loop.
+  useAsyncEffect(() => {
+    if (pos >= session.files.length - 1 - LOOKAHEAD) {
+      onRequestMore();
+    }
+  }, [pos, session.files.length]);
 
   useLayoutEffect(() => {
     const dialog = nullthrows(dialogRef.current);
@@ -70,7 +93,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
         if (chord !== "ArrowLeft" && chord !== "ArrowRight") return;
         event.preventDefault();
         if (zoomedRef.current) return;
-        swipe.navigate(chord === "ArrowLeft" ? -1 : 1);
+        navigate(chord === "ArrowLeft" ? -1 : 1);
       }}
       onPointerDown={swipe.onPointerDown}
       onPointerMove={swipe.onPointerMove}
@@ -112,7 +135,9 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
           viewport={viewport.element}
           pos={pos}
           count={session.files.length}
-          onNavigate={swipe.navigate}
+          hasMore={session.hasMore}
+          isLoading={session.isLoading}
+          onNavigate={navigate}
           onClose={onClose}
         />
       )}
@@ -125,3 +150,6 @@ type Viewport = {
   width: number;
   height: number;
 };
+
+/** How many files before the last one the next request starts. */
+const LOOKAHEAD = 3;

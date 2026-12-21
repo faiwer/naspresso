@@ -29,7 +29,7 @@ export const StorageListing = ({
   scrollContainer,
   feed,
 }: StorageListingProps) => {
-  const openImage = useOpenStorageImage(segments, feed.items);
+  const openImage = useOpenStorageImage(segments, feed);
   const View = VIEWS[mode];
   const skeletons = !feed.isLoading
     ? 0

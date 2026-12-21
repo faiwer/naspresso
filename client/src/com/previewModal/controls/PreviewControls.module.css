@@ -49,6 +49,14 @@
   right: 1.5rem;
 }
 
+.disabled {
+  cursor: default;
+
+  &:hover {
+    background: var(--color-preview-chrome-bg);
+  }
+}
+
 .close {
   top: 1.5rem;
   right: 1.5rem;

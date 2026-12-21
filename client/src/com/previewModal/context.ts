@@ -10,18 +10,41 @@ export type PreviewSession = {
   initialPos: number;
   /** Directory that contains every file, as path segments. */
   segments: string[];
+  /** More files may follow the last one. */
+  hasMore: boolean;
+  /** Waiting for the caller to answer {@link OpenPreviewArgs['onNearEnd']}. */
+  isLoading: boolean;
+};
+
+export type OpenPreviewArgs = {
+  files: StorageFile[];
+  /** Index into `files`. */
+  initialPos: number;
+  /** Directory that contains every file, used to build its download URL. */
+  segments: string[];
+  /**
+   * The user nears the last file. Answer through the {@link PreviewHandle}.
+   * Without it, `files` is everything.
+   */
+  onNearEnd?: () => void;
+  /** The preview closed, however it happened. The handle is dead after it. */
+  onClose?: () => void;
+};
+
+/** Lets the caller feed and close the preview it opened. */
+export type PreviewHandle = {
+  /** Adds files after the last one and ends the pending request. */
+  append: (files: StorageFile[]) => void;
+  /** Ends the pending request without files; a later `onNearEnd` may retry. */
+  fail: () => void;
+  /** There are no more files. */
+  end: () => void;
+  close: () => void;
 };
 
 export type PreviewModalApi = {
-  /**
-   * Opens the preview on `files[pos]`. `segments` is the directory that
-   * contains every file, used to build its download URL.
-   */
-  openPreviewModal: (
-    files: StorageFile[],
-    initialPos: number,
-    segments: string[],
-  ) => void;
+  /** Opens the preview on `files[initialPos]`. `null` if one is already open. */
+  openPreviewModal: (args: OpenPreviewArgs) => PreviewHandle | null;
 };
 
 export const PreviewModalContext = createContext<PreviewModalApi | null>(null);

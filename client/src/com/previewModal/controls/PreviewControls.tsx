@@ -2,6 +2,7 @@ import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
   CloseOutlined,
+  LoadingOutlined,
 } from "@ant-design/icons";
 import clsx from "clsx";
 
@@ -13,6 +14,10 @@ type PreviewControlsProps = {
   viewport: HTMLDivElement;
   pos: number;
   count: number;
+  /** More files may follow the last one. */
+  hasMore: boolean;
+  /** More files are on the way. */
+  isLoading: boolean;
   onNavigate: (delta: -1 | 1) => void;
   onClose: () => void;
 };
@@ -22,10 +27,14 @@ export const PreviewControls = ({
   viewport,
   pos,
   count,
+  hasMore,
+  isLoading,
   onNavigate,
   onClose,
 }: PreviewControlsProps) => {
   const chrome = usePreviewChrome(viewport);
+  const isLast = pos === count - 1;
+  const waiting = isLast && isLoading;
 
   return (
     <div
@@ -41,12 +50,20 @@ export const PreviewControls = ({
           <ArrowLeftOutlined />
         </div>
       )}
-      {pos < count - 1 && (
+      {(!isLast || hasMore) && (
         <div
-          className={clsx(styles.button, styles.right)}
-          onClick={() => onNavigate(1)}
+          className={clsx(
+            styles.button,
+            styles.right,
+            waiting && styles.disabled,
+          )}
+          onClick={() => {
+            if (!waiting) {
+              onNavigate(1);
+            }
+          }}
         >
-          <ArrowRightOutlined />
+          {waiting ? <LoadingOutlined /> : <ArrowRightOutlined />}
         </div>
       )}
       <div className={clsx(styles.button, styles.close)} onClick={onClose}>
@@ -54,6 +71,7 @@ export const PreviewControls = ({
       </div>
       <div className={styles.counter}>
         {pos + 1} / {count}
+        {hasMore && "+"}
       </div>
     </div>
   );
