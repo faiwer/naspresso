@@ -1,3 +1,4 @@
+import { useKeyboardPan } from "./useKeyboardPan";
 import { useMousePan } from "./useMousePan";
 import { usePanGesture } from "./usePanGesture";
 import { useWheelZoom } from "./useWheelZoom";
@@ -73,6 +74,7 @@ export const usePreviewPan = ({
     },
   };
   const mouse = useMousePan(desktop);
+  useKeyboardPan(desktop);
   const isPinching = useWheelZoom({ ...desktop, maxScale: zoom.maxScale });
 
   const onPointerDown = (event: PointerEvent) => {

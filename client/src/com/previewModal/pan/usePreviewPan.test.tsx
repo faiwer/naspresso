@@ -486,6 +486,81 @@ describe("desktop gestures", () => {
   });
 });
 
+describe("keyboard pan", () => {
+  const tick = () => act(() => void vi.advanceTimersByTime(16));
+  const setup = async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const frame = await mount();
+    await frame.zoomIn();
+    return frame;
+  };
+
+  it("steps on keydown, repeats until keyup and ignores auto-repeat", async () => {
+    const frame = await setup();
+
+    // ArrowLeft looks left, so the picture moves right.
+    const down = await frame.key("keydown", "ArrowLeft");
+    expect(down.defaultPrevented).toBe(true);
+    frame.expectTransform(2, 15);
+
+    await frame.key("keydown", "ArrowLeft", { repeat: true });
+    frame.expectTransform(2, 15);
+    await tick();
+    await tick();
+    frame.expectTransform(2, 45);
+
+    await frame.key("keyup", "ArrowLeft");
+    await tick();
+    frame.expectTransform(2, 45);
+  });
+
+  it("pans diagonally with two keys and clamps at the edge", async () => {
+    const frame = await setup();
+    await frame.key("keydown", "ArrowUp");
+    await frame.key("keydown", "ArrowRight");
+    frame.expectTransform(2, -15, 15);
+
+    await tick();
+    frame.expectTransform(2, -30, 30);
+
+    // The 200px pan limit at 2× is reached and held.
+    for (let i = 0; i < 20; i++) {
+      await tick();
+    }
+    frame.expectTransform(2, -200, 200);
+  });
+
+  it("ignores keys at 1× and with modifiers, and stops on another key", async () => {
+    const frame = await mount(); // NO zoom!
+    const atRest = await frame.key("keydown", "ArrowUp");
+    expect(atRest.defaultPrevented).toBe(false);
+    expect(frame.pan().transform).toBeNull();
+
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+
+    await frame.zoomIn();
+    await frame.key("keydown", "ArrowLeft", { shiftKey: true });
+    frame.expectTransform(2, 0);
+
+    // Cmd swallows the arrow's keyup on macOS, so it must end the pan itself.
+    await frame.key("keydown", "ArrowLeft");
+    await frame.key("keydown", "Meta", { metaKey: true });
+    await tick();
+    frame.expectTransform(2, 15);
+  });
+
+  it("stops repeating after navigation", async () => {
+    const frame = await setup();
+    await frame.key("keydown", "ArrowLeft");
+    await frame.navigate(1);
+    await frame.zoomIn();
+    await tick();
+    frame.expectTransform(2, 0);
+  });
+});
+
 describe("inertial pan", () => {
   const advance = () => act(() => void vi.advanceTimersToNextFrame());
   const setup = async () => {
@@ -728,14 +803,25 @@ const mount = async () => {
     await up(1, 100);
   };
 
-  const expectTransform = (scale: number, x: number) => {
-    const offset = x < 0 ? `- ${-x}px` : `+ ${x}px`;
+  const expectTransform = (scale: number, x: number, y = 0) => {
+    const offset = (value: number) =>
+      value < 0 ? `- ${-value}px` : `+ ${value}px`;
     expect(current.transform).toBe(
-      `translate(calc(-50% ${offset}), calc(-50% + 0px)) scale(${scale})`,
+      `translate(calc(-50% ${offset(x)}), calc(-50% ${offset(y)})) scale(${scale})`,
     );
   };
 
   return {
+    key: async (type: string, key: string, init?: KeyboardEventInit) => {
+      const event = new KeyboardEvent(type, {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      await act(() => void document.dispatchEvent(event));
+      return event;
+    },
     mouse: (type: string, clientX: number) =>
       act(() => {
         frame.dispatchEvent(
