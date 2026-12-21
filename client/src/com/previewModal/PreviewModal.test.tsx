@@ -9,13 +9,132 @@ import { PreviewModal } from "./PreviewModal";
 import frameStyles from "./PreviewFrame.module.css";
 import styles from "./PreviewModal.module.css";
 
-vi.mock("./useResizeImage", () => ({ useResizeImage: () => null }));
 vi.mock("@ant-design/icons", () => ({
   ArrowLeftOutlined: () => null,
   ArrowRightOutlined: () => null,
 }));
 
 describe("PreviewModal", () => {
+  it("starts upgrades during a pinch and promotes the decoded node without remounting", async () => {
+    const modal = await mount(true, true);
+    const first = getImageBySize(modal.center(), 1024);
+    await loadImage(first);
+
+    // The fingers start 100px apart. Spreading them to 150px zooms to 1.5x,
+    // and 400px * 2dppx * 1.5 asks for 1200px, one tier above the shown 1024.
+    await modal.centerFrame.down(1, 150);
+    await modal.centerFrame.down(2, 250);
+    await modal.centerFrame.move(2, 300);
+    const middle = getImageBySize(modal.center(), 1536);
+    expect(middle.classList.contains(frameStyles.pendingImage)).toBe(true);
+    expect(middle.getAttribute("aria-hidden")).toBe("true");
+
+    // Hold its decode, so the next zoom can overtake it before it paints.
+    let finishMiddle = () => {};
+    middle.decode = () => new Promise((resolve) => (finishMiddle = resolve));
+    await act(() => void middle.dispatchEvent(new Event("load")));
+
+    // 250px apart is 2.5x, which asks for 2000px and jumps to the 2048 tier.
+    // The 1536 never decoded, so its request is dropped instead of shown.
+    await modal.centerFrame.move(2, 400);
+    const largest = getImageBySize(modal.center(), 2048);
+    expect(middle.hasAttribute("src")).toBe(false); // It'll cancel the HTTP request.
+    await act(() => finishMiddle());
+    await act(() => void middle.dispatchEvent(new Event("error")));
+    expect(first.getAttribute("aria-hidden")).toBe("false");
+    expect(largest.getAttribute("aria-hidden")).toBe("true");
+
+    // Pinching back to 1x keeps the same 2048 node. Zooming out neither
+    // remounts it nor goes back to a smaller tier.
+    await modal.centerFrame.move(2, 250);
+    expect(getImageBySize(modal.center(), 2048)).toBe(largest);
+    await loadImage(largest);
+    expect(modal.center().querySelectorAll("img")).toHaveLength(1);
+    expect(modal.center().querySelector("img")).toBe(largest);
+    expect(largest.getAttribute("aria-hidden")).toBe("false");
+    expect(largest.classList.contains(frameStyles.pendingImage)).toBe(false);
+  });
+
+  it("reacts to DPR alone without retrying a failed tier or downgrading", async () => {
+    const modal = await mount(true, true);
+    const first = getImageBySize(modal.center(), 1024);
+    await loadImage(first);
+
+    // 4dppx on the 400px viewport asks for 1600px, so the 1536 tier starts.
+    await modal.changeDpr(4);
+    const failed = getImageBySize(modal.center(), 1536);
+    await act(() => void failed.dispatchEvent(new Event("error")));
+
+    // A small nudge stays on that tier and must not retry the failure.
+    await modal.changeDpr(4.1);
+    expect(getImageBySize(modal.center(), 1536)).toBe(failed);
+
+    // Dropping to 2dppx keeps the 1024 on screen. Nothing smaller replaces it.
+    await modal.changeDpr(2);
+    expect(getImageBySize(modal.center(), 1536)).toBe(failed);
+    expect(first.getAttribute("aria-hidden")).toBe("false");
+
+    // 5dppx asks for 2000px, so the 2048 tier loads and takes over.
+    await modal.changeDpr(5);
+    const bigger = getImageBySize(modal.center(), 2048);
+    await loadImage(bigger);
+
+    // The loaded tier stays after the DPR drops. Nothing downgrades it.
+    await modal.changeDpr(2);
+    expect(modal.center().querySelector("img")).toBe(bigger);
+  });
+
+  it("keeps loaded neighbors mounted and remembers only successful sources across remounts", async () => {
+    const modal = await mount(true, true);
+    const center = modal.center();
+    const first = getImageBySize(center, 1024);
+    const right = () =>
+      nullthrows(modal.track.querySelector(`.${frameStyles.right}`));
+
+    const left = nullthrows(modal.track.querySelector(`.${frameStyles.left}`));
+    expect(left.querySelector("img")).toBeNull();
+    // The right frame waits for the center, and the left waits for the right.
+    expect(right().querySelector("img")).toBeNull();
+    await loadImage(first);
+    const neighbor = getImageBySize(right(), 1024);
+    await loadImage(neighbor);
+    expect(getImageBySize(left, 1024)).toBeTruthy();
+
+    // 4dppx upgrades the center to 1536. 5dppx asks for 2048, which fails, and
+    // dropping back to 2dppx does not downgrade what is already shown.
+    await modal.changeDpr(4);
+    await loadImage(getImageBySize(center, 1536));
+    await modal.changeDpr(5);
+    const failed = getImageBySize(center, 2048);
+    await act(() => void failed.dispatchEvent(new Event("error")));
+    await modal.changeDpr(2);
+
+    // The loaded neighbor becomes the center without remounting.
+    await modal.navigate("ArrowRight");
+    expect(modal.center().querySelector("img")).toBe(neighbor);
+    expect(center.querySelectorAll("img")).toHaveLength(2);
+
+    // One more swipe unmounts the old center and aborts the failed request.
+    await modal.navigate("ArrowRight");
+    expect(center.isConnected).toBe(false);
+    expect(failed.hasAttribute("src")).toBe(false);
+
+    // Coming back remounts the frame. The 2048 never decoded, so the frame
+    // starts from the remembered 1536, and the current 5dppx asks for it again.
+    await modal.navigate("ArrowLeft");
+    await modal.changeDpr(5);
+    await modal.navigate("ArrowLeft");
+    expect(modal.center()).not.toBe(center);
+    expect(modal.center().querySelectorAll("img")).toHaveLength(1);
+    const remembered = getImageBySize(modal.center(), 1536);
+    expect(remembered.getAttribute("aria-hidden")).toBe("true");
+    await loadImage(remembered);
+    expect(remembered.getAttribute("aria-hidden")).toBe("false");
+    expect(
+      getImageBySize(modal.center(), 2048).getAttribute("aria-hidden"),
+    ).toBe("true");
+  });
+
   it("moves only the track on a one-finger swipe and waits for its own transform", async () => {
     const modal = await mount();
     await modal.centerFrame.down(1, 200);
@@ -237,12 +356,20 @@ describe("PreviewModal", () => {
   });
 });
 
-const mount = async (animate = true) => {
+const getImageBySize = (frame: Element, size: number) =>
+  nullthrows(frame.querySelector<HTMLImageElement>(`img[src*="/${size}/"]`));
+
+const loadImage = (image: HTMLImageElement) => {
+  image.decode = async () => {};
+  return act(() => void image.dispatchEvent(new Event("load")));
+};
+
+const mount = async (animate = true, large = false) => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
 
-  const restore = installBrowserStubs(animate);
+  const { restore, changeDpr } = installBrowserStubs(animate);
 
   onTestFinished(async () => {
     await act(() => root.unmount());
@@ -253,7 +380,10 @@ const mount = async (animate = true) => {
   const session: PreviewSession = {
     initialPos: 1,
     segments: [],
-    files: ["a.jpg", "b.jpg", "c.jpg"].map((name) => ({
+    files: (large
+      ? ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
+      : ["a.jpg", "b.jpg", "c.jpg"]
+    ).map((name) => ({
       kind: "file",
       name,
       originalName: null,
@@ -262,7 +392,12 @@ const mount = async (animate = true) => {
       createdAt: null,
       modifiedAt: 0,
       hasPreview: true,
-      image: { width: 800, height: 800, hdr: "none", animated: false },
+      image: {
+        width: large ? 4000 : 800,
+        height: large ? 4000 : 800,
+        hdr: "none",
+        animated: false,
+      },
     })),
   };
 
@@ -297,16 +432,28 @@ const mount = async (animate = true) => {
   const move = pointer("pointermove");
   const up = pointer("pointerup");
 
+  const dispatchTransitionEnd = (
+    element: HTMLElement,
+    propertyName = "transform",
+  ) =>
+    act(() => {
+      element.dispatchEvent(
+        new TransitionEvent("transitionend", { bubbles: true, propertyName }),
+      );
+    });
+
   return {
     track,
     center,
     picture: () => dialog.getAttribute("aria-label"),
-    dispatchTransitionEnd: (element: HTMLElement, propertyName = "transform") =>
-      act(() => {
-        element.dispatchEvent(
-          new TransitionEvent("transitionend", { bubbles: true, propertyName }),
-        );
-      }),
+    dispatchTransitionEnd,
+    changeDpr,
+    navigate: async (key: "ArrowLeft" | "ArrowRight") => {
+      await act(
+        () => void dialog.dispatchEvent(new KeyboardEvent("keydown", { key })),
+      );
+      await dispatchTransitionEnd(track);
+    },
     centerFrame: {
       down,
       move,
@@ -333,6 +480,15 @@ const installBrowserStubs = (animate: boolean) => {
     playState = "running";
   }
   vi.stubGlobal("CSSTransition", TransformTransition);
+
+  vi.stubGlobal("devicePixelRatio", 2);
+
+  let resolution = new EventTarget();
+  vi.stubGlobal("matchMedia", () => {
+    resolution = new EventTarget();
+    return resolution;
+  });
+
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -367,7 +523,7 @@ const installBrowserStubs = (animate: boolean) => {
   const original = Object.getOwnPropertyDescriptors(prototype);
   Object.assign(prototype, methods);
 
-  return () => {
+  const restore = () => {
     for (const key of Object.keys(methods)) {
       if (original[key]) {
         Object.defineProperty(prototype, key, original[key]);
@@ -376,5 +532,13 @@ const installBrowserStubs = (animate: boolean) => {
       }
     }
     vi.unstubAllGlobals();
+  };
+  return {
+    restore,
+    changeDpr: (ratio: number) =>
+      act(() => {
+        vi.stubGlobal("devicePixelRatio", ratio);
+        resolution.dispatchEvent(new Event("change"));
+      }),
   };
 };

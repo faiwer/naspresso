@@ -34,3 +34,10 @@
   height: 100%;
   -webkit-user-drag: none;
 }
+
+.pendingImage {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}

@@ -70,6 +70,12 @@ alwaysApply: true
 - Loading data: `useAsyncData((signal) => apiFn(…, { signal }), deps)` from
   `core/hooks`. Other async effects: `useAsyncEffect`. Both own the
   `AbortController`; don't hand-roll `useEffect` + `.then`.
+- Prefer `useAsyncEffect` and `useAsyncLayoutEffect` (`core/hooks`) over
+  React's `useEffect` and `useLayoutEffect`. They hand the callback an
+  `AbortSignal` aborted on teardown, which `addEventListener` and
+  `AbortController`-aware APIs consume directly, so listeners need no manual
+  removal. The callback may be `async`. Their deps aren't linted, so they
+  list only what should re-run the effect, not every value the closure reads.
 - Effect deps list what should re-run the effect, not everything the closure
   reads. `exhaustive-deps` is wrong about this and is not followed. Prefer
   `useAsyncEffect` / `useAsyncData`, whose deps aren't linted. Do not wrap a

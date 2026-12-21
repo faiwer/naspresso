@@ -100,6 +100,7 @@ export const usePreviewPan = ({
 
   return {
     cursor: zoom.zoomed ? (mouse.pressed ? "grabbing" : "grab") : "auto",
+    sourceScale: zoom.sourceScale,
     transform: zoom.transform,
     releasing: zoom.releasing,
     onSettled: zoom.onSettled,

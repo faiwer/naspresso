@@ -19,9 +19,9 @@ export const getPeekImageURL = (
   height: number,
 ): string => buildApiUrl(`/media/peek/${width}/${height}/${encodePath(file)}`);
 
-export type PreviewSize = 128 | 256 | 512;
+export type PreviewSize = 128 | 256 | 512 | 1024 | 1536 | 2048 | 2880;
 
-/** Every preview of an image, as `<Image srcSet>`. */
+/** Gallery thumbnails, as `<Image srcSet>`. */
 export const getPreviewSrcSet = (file: string): ImageSource[] =>
   PREVIEW_SIZES.map((size) => ({ size, url: getPreviewUrl(file, size) }));
 

@@ -1,25 +1,25 @@
 import clsx from "clsx";
-import {
-  useLayoutEffect,
-  useRef,
-  type CSSProperties,
-  type RefObject,
-} from "react";
+import type { CSSProperties, RefObject } from "react";
 
 import type { StorageFile } from "../../api/storage.io";
 import type { FrameSide } from "./frameEnabled";
-import { useResizeImage } from "./useResizeImage";
+import { pickPreviewSource, type PreviewSource } from "./pickPreviewSource";
+import { PreviewImage } from "./PreviewImage";
+import { usePreviewImages } from "./usePreviewImages";
 
 import styles from "./PreviewFrame.module.css";
 
 type PreviewFrameProps = {
   file: StorageFile;
   segments: string[];
+  rememberedSources: Map<string, PreviewSource>;
+  pixelRatio: number;
+  zoom?: number;
   enabled: boolean;
   side: FrameSide;
   width: number;
   height: number;
-  /** Fires once the image has downloaded, including from cache. */
+  /** Reports that the current slot has a paintable image. */
   onLoad?: () => void;
   /** Motion for the active gesture. Empty leaves the CSS placement alone. */
   style?: CSSProperties;
@@ -36,6 +36,9 @@ type PreviewFrameProps = {
 export const PreviewFrame = ({
   file,
   segments,
+  rememberedSources,
+  pixelRatio,
+  zoom = 1,
   enabled,
   side,
   width,
@@ -49,17 +52,22 @@ export const PreviewFrame = ({
   onPointerUp,
   onPointerCancel,
 }: PreviewFrameProps) => {
-  const imageRef = useRef<HTMLImageElement>(null);
-
-  useLayoutEffect(() => {
-    const image = imageRef.current;
-    // A decoded image does not fire `load` again when its slot changes.
-    if (enabled && image?.complete && image.naturalWidth > 0) {
-      onLoad?.();
-    }
-  }, [enabled, onLoad]);
-
-  const imageSrc = useResizeImage({ segments, file, width, height, enabled });
+  const { visible, pending, onDecoded, onFailed } = usePreviewImages({
+    desired: pickPreviewSource({
+      segments,
+      file,
+      width,
+      height,
+      pixelRatio,
+      zoom,
+    }),
+    enabled,
+    // No need to upgrade the offscreen-images.
+    canUpgrade: side === "center",
+    rememberedSources,
+    entryName: file.originalName ?? file.name,
+    onLoad,
+  });
 
   return (
     <div
@@ -80,21 +88,18 @@ export const PreviewFrame = ({
       }}
       style={{ width, height, ...style }}
     >
-      {enabled && imageSrc && (
-        <img
-          ref={imageRef}
-          className={styles.image}
-          // Pass it before `src` to ensure the cached images are handled correctly.
-          onLoad={() => {
-            onLoad?.();
-            // Decode the image early because decoding can block (YES!) the main
-            // thread, making the entire page unresponsive during a swipe.
-            imageRef.current!.decode();
-          }}
-          src={imageSrc}
-          alt={file.name}
-          draggable={false}
-        />
+      {[visible, pending].map((source) =>
+        source == null ? null : (
+          <PreviewImage
+            // Important! Do not re-create the image when the source switches.
+            key={source.url}
+            src={source.url}
+            name={file.name}
+            visible={source === visible}
+            onDecoded={onDecoded}
+            onFailed={onFailed}
+          />
+        ),
       )}
     </div>
   );

@@ -4,9 +4,11 @@ import type { StorageFile } from "../../api/storage.io";
 import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
+import { usePixelRatio } from "../../core/hooks/usePixelRatio";
 import { fittedSize } from "./fittedSize";
 import { isFrameEnabled, type FrameSide } from "./frameEnabled";
 import { usePreviewPan } from "./pan/usePreviewPan";
+import type { PreviewSource } from "./pickPreviewSource";
 import { PreviewFrame } from "./PreviewFrame";
 import {
   neighborShift,
@@ -22,6 +24,7 @@ type PreviewStripProps = {
   files: StorageFile[];
   pos: number;
   segments: string[];
+  rememberedSources: Map<string, PreviewSource>;
   viewport: { element: HTMLElement; width: number; height: number };
   translateX: number;
   swipeReleasing: boolean;
@@ -41,6 +44,7 @@ export const PreviewStrip = ({
   files,
   pos,
   segments,
+  rememberedSources,
   viewport,
   translateX,
   swipeReleasing,
@@ -51,6 +55,7 @@ export const PreviewStrip = ({
   cancelPendingSwipe,
   isZoomedRef,
 }: PreviewStripProps) => {
+  const pixelRatio = usePixelRatio();
   const centerFile = nullthrows(files[pos]);
   const leftFile = files[pos - 1] ?? null;
   const rightFile = files[pos + 1] ?? null;
@@ -151,6 +156,8 @@ export const PreviewStrip = ({
           key={leftFile.name}
           file={leftFile}
           segments={segments}
+          rememberedSources={rememberedSources}
+          pixelRatio={pixelRatio}
           side="left"
           style={leftMotionStyle}
           enabled={isFrameEnabled(
@@ -167,6 +174,9 @@ export const PreviewStrip = ({
         key={centerFile.name}
         file={centerFile}
         segments={segments}
+        rememberedSources={rememberedSources}
+        pixelRatio={pixelRatio}
+        zoom={pan.sourceScale}
         side="center"
         style={{ ...centerMotionStyle, cursor: pan.cursor }}
         ref={centerFrameRef}
@@ -184,6 +194,8 @@ export const PreviewStrip = ({
           key={rightFile.name}
           file={rightFile}
           segments={segments}
+          rememberedSources={rememberedSources}
+          pixelRatio={pixelRatio}
           side="right"
           style={rightMotionStyle}
           enabled={isFrameEnabled("right", promoted, downloaded, true)}

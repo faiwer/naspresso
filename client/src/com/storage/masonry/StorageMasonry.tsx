@@ -1,9 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { getOriginalEntryName } from "../../../api/storage";
 import { rootFontSize } from "../../../core/helpers/browser";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../../core/helpers/object";
+import { useAsyncLayoutEffect } from "../../../core/hooks/useAsyncEffect";
 import {
   PreviewQueueProvider,
   usePreviewQueue,
@@ -33,7 +34,7 @@ export const StorageMasonry = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, rem: 16, compactPortrait: false });
 
-  useLayoutEffect((signal) => {
+  useAsyncLayoutEffect((signal) => {
     const root = nullthrows(rootRef.current);
     const portraitQuery = window.matchMedia(COMPACT_PORTRAIT_QUERY);
 

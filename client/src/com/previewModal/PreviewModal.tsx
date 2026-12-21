@@ -5,6 +5,7 @@ import { nullthrows } from "../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../core/helpers/object";
 import type { PreviewSession } from "./context";
 import { PreviewControls } from "./controls/PreviewControls";
+import type { PreviewSource } from "./pickPreviewSource";
 import { PreviewStrip } from "./PreviewStrip";
 import { usePreviewSwipe } from "./swipe/usePreviewSwipe";
 
@@ -22,6 +23,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [pos, setPos] = useState(session.initialPos);
   const zoomedRef = useRef(false);
+  const [rememberedSources] = useState(() => new Map<string, PreviewSource>());
   const swipe = usePreviewSwipe(
     session.files,
     pos,
@@ -88,6 +90,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
             files={session.files}
             pos={pos}
             segments={session.segments}
+            rememberedSources={rememberedSources}
             viewport={viewport}
             translateX={swipe.translateX}
             swipeReleasing={swipe.settling}

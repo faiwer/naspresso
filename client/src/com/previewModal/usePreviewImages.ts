@@ -1,0 +1,136 @@
+import { useLayoutEffect, useState } from "react";
+
+import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
+import type { PreviewSource } from "./pickPreviewSource";
+
+type PreviewImagesArgs = {
+  /** The desired image to show. The best for the current conditions. */
+  desired: PreviewSource;
+  /** Do not download the image if false. */
+  enabled: boolean;
+  /** Whether the image can be upgraded to a larger one. */
+  canUpgrade: boolean;
+  /** The map of previously successfully loaded images. */
+  rememberedSources: Map<string, PreviewSource>;
+  /** The key in the remembered sources. */
+  entryName: string;
+  /** Report when the image is paintable. */
+  onLoad?: () => void;
+};
+
+export const usePreviewImages = ({
+  desired,
+  enabled,
+  canUpgrade,
+  rememberedSources,
+  entryName,
+  onLoad,
+}: PreviewImagesArgs) => {
+  const [images, setImages] = useState<Images>({
+    visible: null,
+    selected: null,
+    restoring: false,
+  });
+
+  useAsyncLayoutEffect(() => {
+    if (!enabled) return;
+
+    setImages((current) => {
+      if (!current.selected) {
+        const remembered = rememberedSources.get(entryName);
+        return {
+          ...current,
+          // If the image was already loaded & decoded (`remembered`) — use it.
+          // It might be shown immediately (browser cache). Otherwise load the
+          // desired image, as the most optimal for the current conditions.
+          selected: remembered ?? desired,
+          // Since the `remembered` image might be smaller than the desired one,
+          // we set this flag to true. The following `onDecoded` will flip it to
+          // false and THIS effect will "upgrade" the image to the desired one.
+          //
+          // Also it allows us to avoid loading the `desired` image if the
+          // `remembered` is larger. Downscaling the image is not a problem.
+          restoring: remembered != null,
+        };
+      }
+
+      if (
+        // Only the center frame can be upgraded.
+        !canUpgrade ||
+        // Wait until the image from `rememberedSources` is decoded or failed.
+        current.restoring ||
+        // Ignore `desired` if a bigger one is being loaded/shown.
+        desired.edge <= current.selected.edge
+      ) {
+        return current;
+      }
+
+      // Start to load the desired image.
+      return { ...current, selected: desired };
+    });
+  }, [enabled, canUpgrade, images.restoring, desired.url, desired.edge]);
+
+  const { visible, selected } = images;
+  const hasVisible = visible != null;
+
+  // Update the map of previously successfully loaded images once we load a new
+  // one. It must be larger than the previous one of the same entryName.
+  useAsyncLayoutEffect(() => {
+    if (
+      visible &&
+      visible.edge > (rememberedSources.get(entryName)?.edge ?? -1)
+    ) {
+      rememberedSources.set(entryName, visible);
+    }
+  }, [visible, entryName]);
+
+  // Report when the image for this entry is paintable. It's used to unblock
+  // another frames that are waiting for this one (center -> right -> left).
+  useLayoutEffect(() => {
+    if (enabled && hasVisible) {
+      onLoad?.();
+    }
+  }, [enabled, hasVisible, onLoad]);
+
+  const onDecoded = (url: string) => {
+    setImages((current) =>
+      current.selected?.url === url && current.visible?.url !== url
+        ? { ...current, visible: current.selected, restoring: false }
+        : current,
+    );
+  };
+
+  const onFailed = (url: string) => {
+    setImages((current) =>
+      current.selected?.url === url && current.restoring
+        ? // The `remembered` image failed to load. Try with the `desired` one, if
+          // it's larger.
+          { ...current, restoring: false }
+        : // The `desired` image failed to load. C'est la vie. Do nothing.
+          current,
+    );
+  };
+
+  // `pending` images means:
+  // - the 1st image to load and show
+  // - or a larger image of the same entry to replace the shown one
+  const pending = selected?.url !== visible?.url ? selected : null;
+
+  return {
+    visible,
+    pending,
+    onDecoded,
+    onFailed,
+  };
+};
+
+type Images = {
+  /** The image that is ready to be painted. */
+  visible: PreviewSource | null;
+  /** The image to show, which is not yet fetched or decoded. May be equal to
+   * `visible`. */
+  selected: PreviewSource | null;
+  /** True when `selected` targets an image from `rememberedSources`. Such an
+   * image might be in the browser cache and thus might be shown immediately. */
+  restoring: boolean;
+};

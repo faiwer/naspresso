@@ -8,6 +8,7 @@ import {
   getPanLimit,
   getCenterFrameTransform,
   clampZoomPan,
+  clampScale,
   getMaxScale,
   rubberZoomPan,
   type Size,
@@ -36,6 +37,10 @@ export const useZoomFrame = ({
   const zoomPanRef = useRef(REST);
   // RaF id for the inertia animation
   const inertiaFrame = useRef<number | null>(null);
+
+  // A hack to detect that React render when the `pos` changed but the related
+  // states were not yet updated.
+  const [zoomPos, setZoomPos] = useState(pos);
 
   const stopInertia = () => {
     if (inertiaFrame.current == null) return;
@@ -74,6 +79,7 @@ export const useZoomFrame = ({
     setReleasing(false);
 
     zoomPanRef.current = REST;
+    setZoomPos(pos);
     setZoomPan(REST);
   }, [pos]);
 
@@ -147,6 +153,13 @@ export const useZoomFrame = ({
   };
 
   return {
+    sourceScale:
+      zoomPos === pos
+        ? clampScale(zoomPan.scale, maxScale)
+        : // The first render after navigation. The picture just appeared, so
+          // the user has not zoomed or panned it. The state still holds the
+          // previous picture's zoom, because the reset effect has not run yet.
+          1,
     zoomed: shown.scale > 1,
     transform: getCenterFrameTransform(shown, releasing),
     releasing,

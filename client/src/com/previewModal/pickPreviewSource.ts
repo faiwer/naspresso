@@ -1,0 +1,63 @@
+import { getPreviewUrl } from "../../api/media";
+import { getEntryFileUrl, getOriginalEntryName } from "../../api/storage";
+import type { StorageFile } from "../../api/storage.io";
+import { nullthrows } from "../../core/helpers/nullthrows";
+import { joinPath } from "../../core/helpers/path";
+
+type PickPreviewSourceArgs = {
+  segments: string[];
+  file: StorageFile;
+  width: number;
+  height: number;
+  pixelRatio: number;
+  zoom: number;
+};
+
+export const pickPreviewSource = ({
+  segments,
+  file,
+  width,
+  height,
+  pixelRatio,
+  zoom,
+}: PickPreviewSourceArgs): PreviewSource => {
+  const image = nullthrows(file.image);
+  const longest = Math.max(image.width, image.height);
+  // Do not upscale the image.
+  const target = Math.min(longest, Math.max(width, height) * pixelRatio * zoom);
+
+  if (!image.animated) {
+    for (const size of MODAL_SIZES) {
+      // Prefer the original file. No need to request a preview larger than the
+      // original. Reconsider this if we want to show unsupported by this
+      // browser formats.
+      if (size >= longest) break;
+
+      // Allow to upscale up to 15% of the original size. A tradeoff between
+      // quality and performance.
+      if (target <= size * UPSCALE_ALLOWANCE) {
+        const path = joinPath([...segments, getOriginalEntryName(file)]);
+        return { url: getPreviewUrl(path, size), edge: size };
+      }
+    }
+  }
+
+  // Use the original file.
+  return {
+    url: getEntryFileUrl(segments, file, file.originalName != null /* npe */),
+    edge: longest,
+  };
+};
+
+export type PreviewSource = {
+  url: string;
+  /* The longest side of the image */
+  edge: number;
+};
+
+/** The sizes BE can make a preview for. The number is the longest side of the
+ * image. */
+const MODAL_SIZES = [1024, 1536, 2048, 2880] as const;
+
+/** How far a preview may be stretched past its own size before the next one up. */
+const UPSCALE_ALLOWANCE = 1.15;

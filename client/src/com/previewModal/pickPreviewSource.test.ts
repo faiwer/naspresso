@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+
+import type { StorageFile } from "../../api/storage.io";
+import { pickPreviewSource } from "./pickPreviewSource";
+
+describe("pickPreviewSource", () => {
+  it("uses the fitted long edge and the one-sided 15% threshold", () => {
+    expect(pick(1024 * 1.15).edge).toBe(1024);
+    expect(pick(1178).edge).toBe(1536);
+    expect(pick(2000).edge).toBe(2048);
+    expect(pick(2400).edge).toBe(2880);
+    expect(pick(600, 2, 2).edge).toBe(2880);
+  });
+
+  it("selects the original when no preview is sufficient or it would not shrink", () => {
+    expect(pick(3300).edge).toBe(2880);
+    expect(pick(3840)).toEqual({
+      edge: 4000,
+      url: "/api/storage/file/photo.jpg",
+    });
+    expect(pick(1800, 1, 1, { ...file, image: image(1800) }).edge).toBe(1800);
+    expect(pick(400, 1, 1, { ...file, image: image(4000, true) }).edge).toBe(
+      4000,
+    );
+  });
+
+  it("uses the vault path for previews and asks for decoding on the original", () => {
+    const sealed = { ...file, originalName: "photo.npe" };
+    expect(pick(1000, 1, 1, sealed).url).toBe(
+      "/api/media/preview/1024/photo.npe",
+    );
+    expect(pick(3840, 1, 1, sealed).url).toBe(
+      "/api/storage/file/photo.npe?decode=true",
+    );
+  });
+});
+
+const image = (width: number, animated = false): StorageFile["image"] => ({
+  width,
+  height: width / 2,
+  hdr: "none",
+  animated,
+});
+
+const file: StorageFile = {
+  kind: "file",
+  name: "photo.jpg",
+  originalName: null,
+  size: 1000,
+  mime: "image/jpeg",
+  createdAt: null,
+  modifiedAt: 0,
+  hasPreview: false,
+  image: image(4000),
+};
+
+const pick = (width: number, pixelRatio = 1, zoom = 1, source = file) =>
+  pickPreviewSource({
+    width,
+    height: width / 2,
+    pixelRatio,
+    zoom,
+    file: source,
+    segments: [],
+  });
