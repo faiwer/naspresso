@@ -1,4 +1,8 @@
-import { ArrowLeftOutlined, ArrowRightOutlined } from "@ant-design/icons";
+import {
+  ArrowLeftOutlined,
+  ArrowRightOutlined,
+  CloseOutlined,
+} from "@ant-design/icons";
 import clsx from "clsx";
 
 import { usePreviewChrome } from "./usePreviewChrome";
@@ -10,14 +14,16 @@ type PreviewControlsProps = {
   pos: number;
   count: number;
   onNavigate: (delta: -1 | 1) => void;
+  onClose: () => void;
 };
 
-/** Mouse controls over the preview: arrows and the current position. */
+/** Mouse controls over the preview: arrows, close, and the current position. */
 export const PreviewControls = ({
   viewport,
   pos,
   count,
   onNavigate,
+  onClose,
 }: PreviewControlsProps) => {
   const chrome = usePreviewChrome(viewport);
 
@@ -29,7 +35,7 @@ export const PreviewControls = ({
     >
       {pos > 0 && (
         <div
-          className={clsx(styles.arrow, styles.left)}
+          className={clsx(styles.button, styles.left)}
           onClick={() => onNavigate(-1)}
         >
           <ArrowLeftOutlined />
@@ -37,12 +43,15 @@ export const PreviewControls = ({
       )}
       {pos < count - 1 && (
         <div
-          className={clsx(styles.arrow, styles.right)}
+          className={clsx(styles.button, styles.right)}
           onClick={() => onNavigate(1)}
         >
           <ArrowRightOutlined />
         </div>
       )}
+      <div className={clsx(styles.button, styles.close)} onClick={onClose}>
+        <CloseOutlined />
+      </div>
       <div className={styles.counter}>
         {pos + 1} / {count}
       </div>

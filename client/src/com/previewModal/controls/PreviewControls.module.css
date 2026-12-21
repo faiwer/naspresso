@@ -21,7 +21,7 @@
   opacity: 1;
 }
 
-.arrow {
+.button {
   position: absolute;
   top: 50%;
   display: grid;
@@ -35,6 +35,10 @@
   background: var(--color-preview-chrome-bg);
   border-radius: 50%;
   transform: translateY(-50%);
+
+  &:hover {
+    background: var(--color-preview-chrome-bg-hover);
+  }
 }
 
 .left {
@@ -43,6 +47,12 @@
 
 .right {
   right: 1.5rem;
+}
+
+.close {
+  top: 1.5rem;
+  right: 1.5rem;
+  transform: none;
 }
 
 .counter {

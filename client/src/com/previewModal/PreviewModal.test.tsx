@@ -12,6 +12,7 @@ import styles from "./PreviewModal.module.css";
 vi.mock("@ant-design/icons", () => ({
   ArrowLeftOutlined: () => null,
   ArrowRightOutlined: () => null,
+  CloseOutlined: () => null,
 }));
 
 describe("PreviewModal", () => {

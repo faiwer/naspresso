@@ -109,6 +109,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
           pos={pos}
           count={session.files.length}
           onNavigate={swipe.navigate}
+          onClose={onClose}
         />
       )}
     </dialog>
