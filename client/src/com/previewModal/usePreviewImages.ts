@@ -30,6 +30,7 @@ export const usePreviewImages = ({
     visible: null,
     selected: null,
     restoring: false,
+    failedUrl: null,
   });
 
   useAsyncLayoutEffect(() => {
@@ -106,8 +107,10 @@ export const usePreviewImages = ({
         ? // The `remembered` image failed to load. Try with the `desired` one, if
           // it's larger.
           { ...current, restoring: false }
-        : // The `desired` image failed to load. C'est la vie. Do nothing.
-          current,
+        : // The `desired` image failed to load. C'est la vie.
+          current.selected?.url === url
+          ? { ...current, failedUrl: url }
+          : current,
     );
   };
 
@@ -119,6 +122,9 @@ export const usePreviewImages = ({
   return {
     visible,
     pending,
+    /** A larger image is loading to replace the shown one. */
+    upgrading:
+      visible != null && pending != null && pending.url !== images.failedUrl,
     onDecoded,
     onFailed,
   };
@@ -133,4 +139,6 @@ type Images = {
   /** True when `selected` targets an image from `rememberedSources`. Such an
    * image might be in the browser cache and thus might be shown immediately. */
   restoring: boolean;
+  /** The last `selected` image that failed to load. */
+  failedUrl: string | null;
 };

@@ -1,0 +1,24 @@
+.indicator {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  z-index: 1;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  font-size: 0.85rem;
+  color: var(--color-preview-chrome-fg);
+  pointer-events: none;
+  user-select: none;
+  background: var(--color-preview-chrome-bg);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.visible {
+  opacity: 1;
+  /* Fast upgrades finish before it fades in. Hiding has no delay. */
+  transition-delay: 300ms;
+}

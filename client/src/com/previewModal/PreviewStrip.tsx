@@ -37,6 +37,8 @@ type PreviewStripProps = {
   cancelPendingSwipe: () => boolean;
   /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
+  /** Reports whether the center frame is loading a larger image. */
+  onUpgradingChange: (upgrading: boolean) => void;
 };
 
 /** The current image and the neighbors flush with the viewport edges. */
@@ -54,6 +56,7 @@ export const PreviewStrip = ({
   onSwipeSettled,
   cancelPendingSwipe,
   isZoomedRef,
+  onUpgradingChange,
 }: PreviewStripProps) => {
   const pixelRatio = usePixelRatio();
   const centerFile = nullthrows(files[pos]);
@@ -183,6 +186,7 @@ export const PreviewStrip = ({
         onTransitionEnd={pan.onSettled}
         enabled
         onLoad={markCenter}
+        onUpgradingChange={onUpgradingChange}
         onPointerDown={pan.onPointerDown}
         onPointerMove={pan.onPointerMove}
         onPointerUp={pan.onPointerUp}

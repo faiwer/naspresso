@@ -13,6 +13,7 @@ vi.mock("@ant-design/icons", () => ({
   ArrowLeftOutlined: () => null,
   ArrowRightOutlined: () => null,
   CloseOutlined: () => null,
+  LoadingOutlined: () => null,
 }));
 
 describe("PreviewModal", () => {

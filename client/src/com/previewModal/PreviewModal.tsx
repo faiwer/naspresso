@@ -5,6 +5,7 @@ import { nullthrows } from "../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../core/helpers/object";
 import type { PreviewSession } from "./context";
 import { PreviewControls } from "./controls/PreviewControls";
+import { UpgradeIndicator } from "./controls/UpgradeIndicator";
 import type { PreviewSource } from "./pickPreviewSource";
 import { PreviewStrip } from "./PreviewStrip";
 import { usePreviewSwipe } from "./swipe/usePreviewSwipe";
@@ -23,6 +24,7 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
   const [viewport, setViewport] = useState<Viewport | null>(null);
   const [pos, setPos] = useState(session.initialPos);
   const zoomedRef = useRef(false);
+  const [upgrading, setUpgrading] = useState(false);
   const [rememberedSources] = useState(() => new Map<string, PreviewSource>());
   const swipe = usePreviewSwipe(
     session.files,
@@ -100,9 +102,11 @@ export const PreviewModal = ({ session, onClose }: PreviewModalProps) => {
             onSwipeSettled={swipe.onSettled}
             cancelPendingSwipe={swipe.cancelPending}
             isZoomedRef={zoomedRef}
+            onUpgradingChange={setUpgrading}
           />
         )}
       </div>
+      <UpgradeIndicator visible={upgrading} />
       {viewport && (
         <PreviewControls
           viewport={viewport.element}

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import type { CSSProperties, RefObject } from "react";
 
 import type { StorageFile } from "../../api/storage.io";
+import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import type { FrameSide } from "./frameEnabled";
 import { pickPreviewSource, type PreviewSource } from "./pickPreviewSource";
 import { PreviewImage } from "./PreviewImage";
@@ -21,6 +22,8 @@ type PreviewFrameProps = {
   height: number;
   /** Reports that the current slot has a paintable image. */
   onLoad?: () => void;
+  /** Reports whether a larger image is loading to replace the shown one. */
+  onUpgradingChange?: (upgrading: boolean) => void;
   /** Motion for the active gesture. Empty leaves the CSS placement alone. */
   style?: CSSProperties;
   ref?: RefObject<HTMLDivElement | null>;
@@ -44,6 +47,7 @@ export const PreviewFrame = ({
   width,
   height,
   onLoad,
+  onUpgradingChange,
   style,
   ref,
   onTransitionEnd,
@@ -52,22 +56,29 @@ export const PreviewFrame = ({
   onPointerUp,
   onPointerCancel,
 }: PreviewFrameProps) => {
-  const { visible, pending, onDecoded, onFailed } = usePreviewImages({
-    desired: pickPreviewSource({
-      segments,
-      file,
-      width,
-      height,
-      pixelRatio,
-      zoom,
-    }),
-    enabled,
-    // No need to upgrade the offscreen-images.
-    canUpgrade: side === "center",
-    rememberedSources,
-    entryName: file.originalName ?? file.name,
-    onLoad,
-  });
+  const { visible, pending, onDecoded, onFailed, upgrading } = usePreviewImages(
+    {
+      desired: pickPreviewSource({
+        segments,
+        file,
+        width,
+        height,
+        pixelRatio,
+        zoom,
+      }),
+      enabled,
+      // No need to upgrade the offscreen-images.
+      canUpgrade: side === "center",
+      rememberedSources,
+      entryName: file.originalName ?? file.name,
+      onLoad,
+    },
+  );
+
+  // `side` re-reports when a neighbor frame becomes the center one.
+  useAsyncEffect(() => {
+    onUpgradingChange?.(upgrading);
+  }, [upgrading, side]);
 
   return (
     <div
