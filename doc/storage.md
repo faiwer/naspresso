@@ -59,9 +59,9 @@ The captured time is the clock time of the read, not the file's own modification
 
 ## Preview bundles
 
-A preview is an AVIF whose longest side is at most 128, 256, or 512 pixels. Smaller images are not enlarged. `GET /media/preview/256/a/b/c.jpg` serves one of those three.
+A preview is an AVIF whose longest side is capped by the requested size. Supported sizes are 128, 256, 512, 1024, 1536, 2048, and 2880 pixels. Smaller images are not enlarged. For example, `GET /media/preview/2048/a/b/c.jpg` serves the 2048 tier.
 
-All three sizes of one source file live in one bundle. The cache mirrors `STORAGE` under `CACHE/preview`, with `.preview` appended to the file name: `STORAGE/a/b/c.jpg` is cached as `CACHE/preview/a/b/c.jpg.preview`.
+The three thumbnail sizes of one source file live in one bundle. The cache mirrors `STORAGE` under `CACHE/preview`, with `.preview` appended to the file name: `STORAGE/a/b/c.jpg` is cached as `CACHE/preview/a/b/c.jpg.preview`.
 
 The bundle is built largest first. Each smaller size is resized from the previous one, so the source is decoded once. The file is replaced by writing a temporary file beside it and renaming it into place, so a crash cannot leave half a bundle.
 
@@ -75,4 +75,6 @@ Version is 1. The fingerprint is a hash of the source path, its modification tim
 
 `has_preview` does not open the bundle. It `stat`s the bundle file and checks that the bundle's modification time is at least the source's. That is a cheaper answer for a directory page. The preview request itself still checks the fingerprint, so a bundle that merely looks new is not sent.
 
-Rendering is also coalesced: two requests for the same source and fingerprint share one render, and only a few renders run at once.
+Thumbnail rendering is coalesced: two requests for the same source and fingerprint share one render, and only a few renders run at once.
+
+Each larger tier is generated on demand as a one-entry bundle, for example `CACHE/preview-large/2048/a/b/c.jpg.preview`. Large renders bypass the thumbnail queue and do not create or mark thumbnails as cached. Large tiers can be removed separately. A subject for improvements.
