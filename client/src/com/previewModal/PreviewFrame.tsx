@@ -56,8 +56,8 @@ export const PreviewFrame = ({
   onPointerUp,
   onPointerCancel,
 }: PreviewFrameProps) => {
-  const { visible, pending, onDecoded, onFailed, upgrading } = usePreviewImages(
-    {
+  const { visible, pending, onDecoded, onFailed, upgrading, failed } =
+    usePreviewImages({
       desired: pickPreviewSource({
         segments,
         file,
@@ -72,8 +72,7 @@ export const PreviewFrame = ({
       rememberedSources,
       entryName: file.originalName ?? file.name,
       onLoad,
-    },
-  );
+    });
 
   // `side` re-reports when a neighbor frame becomes the center one.
   useAsyncEffect(() => {
@@ -99,7 +98,13 @@ export const PreviewFrame = ({
       }}
       style={{ width, height, ...style }}
     >
-      {visible == null && <div className={styles.skeleton} />}
+      {visible == null && (
+        <div
+          className={clsx(styles.skeleton, failed && styles.failed)}
+          role={failed ? "img" : undefined}
+          aria-label={failed ? `Failed to load ${file.name}` : undefined}
+        />
+      )}
       {[visible, pending].map((source) =>
         source == null ? null : (
           <PreviewImage

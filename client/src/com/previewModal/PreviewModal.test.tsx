@@ -89,6 +89,31 @@ describe("PreviewModal", () => {
     expect(modal.center().querySelector("img")).toBe(bigger);
   });
 
+  it("marks the skeleton as failed only when nothing is shown", async () => {
+    const modal = await mount(true, true);
+    const skeleton = () =>
+      modal.center().querySelector(`.${frameStyles.skeleton}`);
+    const first = getImageBySize(modal.center(), 1024);
+    expect(skeleton()?.classList.contains(frameStyles.failed)).toBe(false);
+
+    await act(() => void first.dispatchEvent(new Event("error")));
+    expect(skeleton()?.classList.contains(frameStyles.failed)).toBe(true);
+    expect(skeleton()?.getAttribute("role")).toBe("img");
+    expect(skeleton()?.getAttribute("aria-label")).toBe("Failed to load b.jpg");
+
+    // A higher tier loads over the failure and replaces the skeleton.
+    await modal.changeDpr(4);
+    expect(skeleton()?.classList.contains(frameStyles.failed)).toBe(false);
+    await loadImage(getImageBySize(modal.center(), 1536));
+    expect(skeleton()).toBeNull();
+
+    // A failed upgrade keeps the shown image and brings no skeleton back.
+    await modal.changeDpr(5);
+    const upgrade = getImageBySize(modal.center(), 2048);
+    await act(() => void upgrade.dispatchEvent(new Event("error")));
+    expect(skeleton()).toBeNull(); // A smaller image is shown
+  });
+
   it("keeps loaded neighbors mounted and remembers only successful sources across remounts", async () => {
     const modal = await mount(true, true);
     const center = modal.center();

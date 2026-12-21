@@ -36,6 +36,7 @@
 }
 
 .skeleton {
+  position: relative;
   width: 100%;
   height: 100%;
   background: linear-gradient(
@@ -46,6 +47,20 @@
   );
   background-size: 250% 250%;
   animation: gradient 3s ease-in-out infinite;
+}
+
+.failed {
+  animation: none;
+}
+
+.failed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: max(6rem, 50%);
+  aspect-ratio: 1;
+  margin: auto;
+  background: url("/error.svg") center / contain no-repeat;
 }
 
 @keyframes gradient {

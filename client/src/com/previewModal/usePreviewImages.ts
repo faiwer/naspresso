@@ -106,7 +106,7 @@ export const usePreviewImages = ({
       current.selected?.url === url && current.restoring
         ? // The `remembered` image failed to load. Try with the `desired` one, if
           // it's larger.
-          { ...current, restoring: false }
+          { ...current, restoring: false, failedUrl: url }
         : // The `desired` image failed to load. C'est la vie.
           current.selected?.url === url
           ? { ...current, failedUrl: url }
@@ -125,6 +125,9 @@ export const usePreviewImages = ({
     /** A larger image is loading to replace the shown one. */
     upgrading:
       visible != null && pending != null && pending.url !== images.failedUrl,
+    /** Nothing is shown, and the image to show failed to load. */
+    failed:
+      visible == null && pending != null && pending.url === images.failedUrl,
     onDecoded,
     onFailed,
   };
