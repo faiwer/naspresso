@@ -58,10 +58,11 @@ describe("rubberScale", () => {
   });
 
   it("slows down zooming below 1 or above maxScale", () => {
-    expect(rubberScale(12, 8)).toBe(8 + rubberBand(4, 1));
+    // A full doubling past the cap shows the same +25% a full pinch-in shows as −25%.
+    expect(rubberScale(16, 8)).toBe(8 + rubberBand(8, 2));
     expect(rubberScale(0.2, 8)).toBe(1 - rubberBand(0.8, 1));
-    expect(rubberScale(12, 8)).toBeGreaterThan(8);
-    expect(rubberScale(12, 8)).toBeLessThan(9);
+    expect(rubberScale(16, 8)).toBeGreaterThan(8);
+    expect(rubberScale(16, 8)).toBeLessThan(10);
     expect(rubberScale(0.2, 8)).toBeLessThan(1);
     expect(rubberScale(0.2, 8)).toBeGreaterThan(0);
   });
@@ -98,9 +99,10 @@ describe("rubberZoomPan", () => {
     const raw = { scale: 3, pan: { x: 600, y: 0 } };
     const shown = rubberZoomPan(raw, 2, fitted, viewport);
 
-    // At scale 2.25 the picture is 1800px wide, so the pan limit is 500px.
-    expect(shown.scale).toBe(2.25);
-    expect(shown.pan.x).toBe(500 + rubberBand(100, viewport.width));
+    // The 1× overflow shows as 0.2, so the 1600px picture reads as 1760px wide
+    // and the pan limit grows from 400px to 480px.
+    expect(shown.scale).toBe(2.2);
+    expect(shown.pan.x).toBeCloseTo(480 + rubberBand(120, viewport.width));
   });
 });
 
@@ -201,8 +203,8 @@ describe("pinchZoom", () => {
       viewport,
     );
 
-    // At scale 2.25 the picture must move 125px left to keep the finger midpoint fixed.
-    expect(stored).toEqual({ scale: 3, pan: { x: -125, y: 0 } });
+    // At the displayed scale of 2.2 the picture moves 120px left to keep the midpoint fixed.
+    expect(stored).toEqual({ scale: 3, pan: { x: -120, y: 0 } });
   });
 
   // At 2x the vertical limit is 100px and the extra 200px show as 60px.

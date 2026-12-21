@@ -61,7 +61,7 @@ describe("usePreviewPan", () => {
     await frame.down(2, 230);
     await frame.move(1, 50);
     await frame.move(2, 350);
-    const scale = 4 + rubberBand(1, 1);
+    const scale = 4 + rubberBand(1, 0.25 * 4);
     frame.expectTransform(scale, 0);
 
     // Pan with the remaining finger without releasing the zoom.
@@ -92,9 +92,9 @@ describe("usePreviewPan", () => {
     await frame.move(2, 363);
     await frame.move(3, 207);
 
-    // The picture center was 85px left of the midpoint. At the displayed
-    // scale it's now 85 * 4.4 / 4.25 = 88px away, a 3px shift left.
-    frame.expectTransform(4.4, -3);
+    // The picture center was 85px left of the midpoint. The displayed scale
+    // grows from 4.25 to 4.4, so it lands 88px away, a 3px shift left.
+    frame.expectTransform(4 + rubberBand(2, 1), -3);
   });
 
   it("keeps the midpoint anchored when zooming in from a pan past the edge", async () => {

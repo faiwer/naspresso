@@ -23,11 +23,14 @@ export const clampScale = (scale: number, maxScale: number): number =>
   Math.min(Math.max(scale, 1), maxScale);
 
 /**
- * Resist zooming beyond the legal scale range. The displayed scale
- * can shrink to 0.75 or grow toward maxScale + 1 without reaching it.
+ * Resist zooming beyond the legal scale range. Either end gives a quarter
+ * of its scale as headroom: zooming out approaches 0.75, zooming in
+ * approaches `maxScale * 1.25`.
  */
 export const rubberScale = (scale: number, maxScale: number): number => {
-  if (scale > maxScale) return maxScale + rubberBand(scale - maxScale, 1);
+  if (scale > maxScale) {
+    return maxScale + rubberBand(scale - maxScale, maxScale / 4);
+  }
   if (scale < 1) return 1 - rubberBand(1 - scale, 1);
   return scale;
 };
