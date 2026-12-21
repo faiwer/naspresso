@@ -88,6 +88,7 @@ export const PreviewFrame = ({
       }}
       style={{ width, height, ...style }}
     >
+      {visible == null && <div className={styles.skeleton} />}
       {[visible, pending].map((source) =>
         source == null ? null : (
           <PreviewImage

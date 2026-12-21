@@ -18,6 +18,8 @@
   --color-preview-chrome-bg: rgb(0 0 0 / 45%);
   --color-preview-chrome-bg-hover: rgb(0 0 0 / 25%);
   --color-preview-chrome-fg: #fff;
+  --color-preview-skeleton-gradient-from: #20272e;
+  --color-preview-skeleton-gradient-to: #343f49;
 }
 
 html,

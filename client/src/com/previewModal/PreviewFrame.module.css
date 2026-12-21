@@ -35,6 +35,29 @@
   -webkit-user-drag: none;
 }
 
+.skeleton {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    135deg,
+    var(--color-preview-skeleton-gradient-from),
+    var(--color-preview-skeleton-gradient-to),
+    var(--color-preview-skeleton-gradient-from)
+  );
+  background-size: 250% 250%;
+  animation: gradient 3s ease-in-out infinite;
+}
+
+@keyframes gradient {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
 .pendingImage {
   position: absolute;
   inset: 0;
