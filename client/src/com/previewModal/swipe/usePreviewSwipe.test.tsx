@@ -140,7 +140,7 @@ const mount = async (initialPos = 1) => {
     host.remove();
   });
 
-  const viewport = { width: 400, height: 400 };
+  const viewport = { width: 400, height: 400, pixelRatio: 1 };
   const files: StorageFile[] = ["a.jpg", "b.jpg", "c.jpg"].map((name) => ({
     kind: "file",
     name,

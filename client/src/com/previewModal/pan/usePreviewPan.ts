@@ -14,8 +14,8 @@ type UsePreviewPanArgs = {
   cancelPendingSwipe: () => boolean;
   /** The size of the picture fitted to the viewport without zooming. */
   fitted: Size;
-  /** The natural size of the ORIGINAL picture. */
-  natural: Size;
+  /** The relative zoom at one physical screen pixel per original pixel. */
+  actualScale: number;
   viewport: Size & { element: HTMLElement };
   /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
@@ -27,14 +27,14 @@ export const usePreviewPan = ({
   swipeReleasing,
   cancelPendingSwipe,
   fitted,
-  natural,
+  actualScale,
   viewport,
   isZoomedRef,
 }: UsePreviewPanArgs) => {
   const zoom = useZoomFrame({
     pos,
     fitted,
-    natural,
+    actualScale,
     viewport,
     isZoomedRef,
   });

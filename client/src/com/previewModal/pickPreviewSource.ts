@@ -23,10 +23,11 @@ export const pickPreviewSource = ({
 }: PickPreviewSourceArgs): PreviewSource => {
   const image = nullthrows(file.image);
   const longest = Math.max(image.width, image.height);
-  // Do not upscale the image.
-  const target = Math.min(longest, Math.max(width, height) * pixelRatio * zoom);
+  const target = Math.max(width, height) * pixelRatio * zoom;
+  // Allow for rounding when converting the fitted CSS size to physical pixels.
+  const needsOriginal = target >= longest * (1 - 4 * Number.EPSILON);
 
-  if (!image.animated) {
+  if (!image.animated && !needsOriginal) {
     for (const size of MODAL_SIZES) {
       // Prefer the original file. No need to request a preview larger than the
       // original. Reconsider this if we want to show unsupported by this

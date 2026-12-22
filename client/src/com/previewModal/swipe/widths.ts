@@ -1,13 +1,11 @@
 import type { StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
-import { fittedSize } from "../fittedSize";
+import { fittedSize, type Viewport } from "../fittedSize";
 import type { FrameSide } from "../frameEnabled";
-
-export type Viewport = { width: number; height: number };
 
 /** Fitted width of a preview image. Every file in the session has one. */
 export const frameWidth = (file: StorageFile, viewport: Viewport): number =>
-  fittedSize(nullthrows(file.image), viewport).width;
+  fittedSize(nullthrows(file.image), viewport).size.width;
 
 /** The neighbor a horizontal drag moves toward, when that image exists. */
 export const neighborAt = (

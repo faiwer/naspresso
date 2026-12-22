@@ -1,6 +1,7 @@
 import { useRef } from "react";
 
 import type { StorageFile } from "../../../api/storage.io";
+import type { Viewport } from "../fittedSize";
 import {
   getCommitDelta,
   dragTranslate,
@@ -9,7 +10,7 @@ import {
 } from "./gesture";
 import { type Motion } from "./motion";
 import { sampleDrag, sampleRelease, startDrag, type Drag } from "./pointer";
-import { frameWidth, neighborAt, type Viewport } from "./widths";
+import { frameWidth, neighborAt } from "./widths";
 
 type UseDragGestureArgs = {
   files: StorageFile[];

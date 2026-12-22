@@ -189,6 +189,29 @@ describe("PreviewModal", () => {
     expect(modal.track.style.transform).toBe("translateX(0px)");
   });
 
+  it("uses the same physical-pixel Fit for the frame and swipe distance after a DPR change", async () => {
+    const modal = await mount();
+    expect(modal.center().style.width).toBe("400px");
+    expect(modal.center().querySelector("img")?.getAttribute("src")).toBe(
+      "/api/storage/file/b.jpg",
+    );
+
+    await modal.changeDpr(4);
+    expect(modal.center().style.width).toBe("200px");
+    const neighbor = nullthrows(
+      modal.track.querySelector<HTMLElement>(`.${frameStyles.right}`),
+    );
+    expect(neighbor.style.width).toBe("200px");
+
+    await modal.centerFrame.down(1, 200);
+    await modal.centerFrame.move(1, 100);
+    await modal.centerFrame.up(1, 100);
+    expect(modal.track.style.transform).toBe("translateX(-300px)");
+    await modal.dispatchTransitionEnd(modal.track);
+    expect(modal.center()).toBe(neighbor);
+    expect(modal.center().style.width).toBe("200px");
+  });
+
   it("lets a pinch take over a pending swipe and pans only the zoomed frame", async () => {
     const modal = await mount();
     await modal.centerFrame.down(1, 155);

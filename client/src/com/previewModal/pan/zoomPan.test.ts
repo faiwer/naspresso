@@ -7,7 +7,6 @@ import {
   clampScale,
   clampZoomPan,
   focalPan,
-  getMaxScale,
   getPanLimit,
   pinchZoom,
   rubberPan,
@@ -29,16 +28,6 @@ describe("zoomAt", () => {
     expect(next).toEqual({ scale: 2, pan: { x: -100, y: -100 } });
     expect(zoomAt(next, 3, center, 2, fitted, viewport)).toBe(next);
     expect(zoomAt(next, 0.1, focal, 2, fitted, viewport)).toEqual(rest);
-  });
-});
-
-describe("getMaxScale", () => {
-  it("is twice the file's pixels relative to the fitted box", () => {
-    expect(getMaxScale(4000, 1000)).toBe(8);
-  });
-
-  it("is 2 when the picture already fits", () => {
-    expect(getMaxScale(400, 400)).toBe(2);
   });
 });
 

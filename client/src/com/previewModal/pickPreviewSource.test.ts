@@ -33,6 +33,20 @@ describe("pickPreviewSource", () => {
       "/api/storage/file/photo.npe?decode=true",
     );
   });
+
+  it("uses the original at physical 1:1 even when a preview could be stretched", () => {
+    const source = { ...file, image: image(1100) };
+    expect(pick(1099, 1, 1, source).edge).toBe(1024);
+    expect(pick(550, 2, 1, source).url).toBe("/api/storage/file/photo.jpg");
+    expect(pick(550, 2, 2, source).edge).toBe(1100);
+  });
+
+  it("uses the original when fractional DPR rounds the 1:1 target down", () => {
+    const source = { ...file, image: image(1101) };
+    const cssWidth = 1101 * (1 / 1.3);
+    expect(cssWidth * 1.3).toBeLessThan(1101);
+    expect(pick(cssWidth, 1.3, 1, source).edge).toBe(1101);
+  });
 });
 
 const image = (width: number, animated = false): StorageFile["image"] => ({

@@ -1,12 +1,20 @@
-/** The image's on-screen size: its own pixels, or shrunk so it fits the viewport. */
+import type { Size } from "./pan/zoomPan";
+
+export type Viewport = Size & { pixelRatio: number };
+
+/** CSS size at Fit, and the zoom relative to Fit that maps to physical pixels. */
 export const fittedSize = (
-  image: { width: number; height: number },
-  viewport: { width: number; height: number },
-): { width: number; height: number } => {
-  const scale = Math.min(
-    1,
+  image: Size,
+  viewport: Viewport,
+): { size: Size; actualScale: number } => {
+  const actualFactor = 1 / viewport.pixelRatio;
+  const fitFactor = Math.min(
+    actualFactor,
     viewport.width / image.width,
     viewport.height / image.height,
   );
-  return { width: image.width * scale, height: image.height * scale };
+  return {
+    size: { width: image.width * fitFactor, height: image.height * fitFactor },
+    actualScale: actualFactor / fitFactor,
+  };
 };

@@ -4,8 +4,7 @@ import type { StorageFile } from "../../api/storage.io";
 import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
-import { usePixelRatio } from "../../core/hooks/usePixelRatio";
-import { fittedSize } from "./fittedSize";
+import { fittedSize, type Viewport } from "./fittedSize";
 import { isFrameEnabled, type FrameSide } from "./frameEnabled";
 import { usePreviewPan } from "./pan/usePreviewPan";
 import type { PreviewSource } from "./pickPreviewSource";
@@ -25,7 +24,7 @@ type PreviewStripProps = {
   pos: number;
   segments: string[];
   rememberedSources: Map<string, PreviewSource>;
-  viewport: { element: HTMLElement; width: number; height: number };
+  viewport: Viewport & { element: HTMLElement };
   translateX: number;
   swipeReleasing: boolean;
   promoted: FrameSide | null;
@@ -58,18 +57,18 @@ export const PreviewStrip = ({
   isZoomedRef,
   onUpgradingChange,
 }: PreviewStripProps) => {
-  const pixelRatio = usePixelRatio();
+  const { pixelRatio } = viewport;
   const centerFile = nullthrows(files[pos]);
   const leftFile = files[pos - 1] ?? null;
   const rightFile = files[pos + 1] ?? null;
 
   const centerImage = nullthrows(centerFile.image);
-  const centerBox = fittedSize(centerImage, viewport);
+  const { size: centerBox, actualScale } = fittedSize(centerImage, viewport);
   const pan = usePreviewPan({
     pos,
     swipeReleasing,
     fitted: centerBox,
-    natural: centerImage,
+    actualScale,
     viewport,
     cancelPendingSwipe,
     isZoomedRef,
@@ -211,7 +210,5 @@ export const PreviewStrip = ({
   );
 };
 
-const fittedBox = (
-  file: StorageFile,
-  viewport: { width: number; height: number },
-) => fittedSize(nullthrows(file.image), viewport);
+const fittedBox = (file: StorageFile, viewport: Viewport) =>
+  fittedSize(nullthrows(file.image), viewport).size;

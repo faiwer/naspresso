@@ -9,7 +9,6 @@ import {
   getCenterFrameTransform,
   clampZoomPan,
   clampScale,
-  getMaxScale,
   rubberZoomPan,
   type Size,
   type ZoomPan,
@@ -18,7 +17,7 @@ import {
 type UseZoomFrameArgs = {
   pos: number;
   fitted: Size;
-  natural: Size;
+  actualScale: number;
   viewport: Size;
   /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
@@ -28,7 +27,7 @@ type UseZoomFrameArgs = {
 export const useZoomFrame = ({
   pos,
   fitted,
-  natural,
+  actualScale,
   viewport,
   isZoomedRef: zoomedRef,
 }: UseZoomFrameArgs) => {
@@ -52,7 +51,7 @@ export const useZoomFrame = ({
   const [releasing, setReleasing] = useState(false);
   const releasingRef = useRef(false);
 
-  const maxScale = getMaxScale(natural.width, fitted.width);
+  const maxScale = 2 * actualScale;
   const shown = rubberZoomPan(zoomPan, maxScale, fitted, viewport);
 
   useLayoutEffect(

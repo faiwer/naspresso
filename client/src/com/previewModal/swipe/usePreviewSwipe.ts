@@ -1,6 +1,7 @@
 import { useState, useStableCallback } from "react";
 
 import type { StorageFile } from "../../../api/storage.io";
+import type { Viewport } from "../fittedSize";
 import {
   commitTranslate,
   getSnapDistance,
@@ -8,7 +9,7 @@ import {
 } from "./gesture";
 import { initialMotion, type Motion } from "./motion";
 import { useDragGesture } from "./useDragGesture";
-import { frameWidth, neighborAt, type Viewport } from "./widths";
+import { frameWidth, neighborAt } from "./widths";
 
 /** Touch swipe between the images already in the session. */
 export const usePreviewSwipe = (

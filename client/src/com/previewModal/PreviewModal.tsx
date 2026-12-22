@@ -4,6 +4,7 @@ import { formatKeyChord } from "../../core/helpers/keyboard";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../core/helpers/object";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
+import { usePixelRatio } from "../../core/hooks/usePixelRatio";
 import type { PreviewSession } from "./context";
 import { PreviewControls } from "./controls/PreviewControls";
 import { UpgradeIndicator } from "./controls/UpgradeIndicator";
@@ -28,7 +29,9 @@ export const PreviewModal = ({
 }: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [viewport, setViewport] = useState<Viewport | null>(null);
+  const [viewportSize, setViewportSize] = useState<Viewport | null>(null);
+  const pixelRatio = usePixelRatio();
+  const viewport = viewportSize && { ...viewportSize, pixelRatio };
   const [pos, setPos] = useState(session.initialPos);
   const zoomedRef = useRef(false);
   const [upgrading, setUpgrading] = useState(false);
@@ -67,7 +70,7 @@ export const PreviewModal = ({
     const update = () => {
       const { clientWidth: width, clientHeight: height } = element;
       const next = width > 0 && height > 0 ? { element, width, height } : null;
-      setViewport((prev) => updateIfChanged(prev, next));
+      setViewportSize((prev) => updateIfChanged(prev, next));
     };
 
     update();

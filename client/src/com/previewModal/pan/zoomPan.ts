@@ -9,15 +9,6 @@ export type ZoomPan = {
 
 export type Size = { width: number; height: number };
 
-/** `1` is the fitted box. The cap is twice the file's own pixels. */
-export const getMaxScale = (
-  naturalWidth: number,
-  fittedWidth: number,
-): number => {
-  // Limit the scaled picture to twice its natural width.
-  return Math.max(1, (2 * naturalWidth) / fittedWidth);
-};
-
 /** The legal scale. A gesture may rubber past these ends. */
 export const clampScale = (scale: number, maxScale: number): number =>
   Math.min(Math.max(scale, 1), maxScale);

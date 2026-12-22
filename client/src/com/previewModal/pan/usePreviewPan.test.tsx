@@ -10,6 +10,22 @@ import { usePreviewSwipe } from "../swipe/usePreviewSwipe";
 import { usePreviewPan } from "./usePreviewPan";
 
 describe("usePreviewPan", () => {
+  it("springs back to two physical pixels per image pixel on a 2× screen", async () => {
+    const frame = await mount(2);
+    await frame.down(1, 150);
+    await frame.down(2, 250);
+    await frame.move(1, 50);
+    await frame.move(2, 350);
+    frame.expectTransform(2 + rubberBand(1, 0.5), 0);
+
+    await frame.up(2, 350);
+    await frame.up(1, 50);
+    expect(frame.pan().releasing).toBe(true);
+    frame.expectTransform(2, 0);
+    await frame.settle();
+    frame.expectTransform(2, 0);
+  });
+
   it("applies the threshold only until the first drag, even when returning to the start", async () => {
     const frame = await mount();
     await frame.zoomIn();
@@ -688,7 +704,7 @@ describe("inertial pan", () => {
   );
 });
 
-const mount = async () => {
+const mount = async (pixelRatio = 1) => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -721,7 +737,8 @@ const mount = async () => {
 
   const Probe = () => {
     const [{ pos, width, height }, setProps] = useState(initial);
-    const viewport = { width, height, element: host };
+    const viewport = { width, height, pixelRatio, element: host };
+    const { size, actualScale } = fittedSize(natural, viewport);
     const swipe = usePreviewSwipe(
       files,
       pos,
@@ -731,8 +748,8 @@ const mount = async () => {
     );
     const pan = usePreviewPan({
       pos,
-      fitted: fittedSize(natural, viewport),
-      natural,
+      fitted: size,
+      actualScale,
       viewport,
       swipeReleasing: swipe.settling,
       cancelPendingSwipe,
