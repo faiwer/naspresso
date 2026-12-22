@@ -26,3 +26,18 @@
     cursor: default;
   }
 }
+
+.tooltip {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.key {
+  padding: 0.05rem 0.35rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  background: var(--color-tooltip-kbd-bg);
+  border-radius: 0.25rem;
+}

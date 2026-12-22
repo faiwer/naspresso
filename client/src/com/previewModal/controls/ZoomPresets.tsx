@@ -1,16 +1,22 @@
+import { Tooltip } from "antd";
 import clsx from "clsx";
 
-import type { ZoomPresetControls } from "../pan/useZoomFrame";
+import { ZOOM_PRESET_KEYS, type ZoomPresetControls } from "../pan/useZoomFrame";
 
 import styles from "./ZoomPresets.module.css";
 
 type ZoomPresetsProps = {
   className: string;
   presets: ZoomPresetControls;
+  container: HTMLElement;
 };
 
 /** Fit and 1:1 zoom buttons. Hidden when both land on the same scale. */
-export const ZoomPresets = ({ className, presets }: ZoomPresetsProps) => {
+export const ZoomPresets = ({
+  className,
+  presets,
+  container,
+}: ZoomPresetsProps) => {
   if (presets.fitActive && presets.actualActive) return null;
 
   return (
@@ -20,22 +26,44 @@ export const ZoomPresets = ({ className, presets }: ZoomPresetsProps) => {
       aria-label="Zoom presets"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <div
-        className={styles.preset}
-        role="button"
-        aria-pressed={presets.fitActive}
-        onClick={presets.onFit}
+      <Tooltip
+        title={
+          <span className={styles.tooltip}>
+            Fit to screen{" "}
+            <kbd className={styles.key}>{ZOOM_PRESET_KEYS.fit}</kbd>
+          </span>
+        }
+        placement="bottom"
+        getPopupContainer={() => container}
       >
-        Fit
-      </div>
-      <div
-        className={styles.preset}
-        role="button"
-        aria-pressed={presets.actualActive}
-        onClick={presets.onActual}
+        <div
+          className={styles.preset}
+          role="button"
+          aria-pressed={presets.fitActive}
+          onClick={presets.onFit}
+        >
+          Fit
+        </div>
+      </Tooltip>
+      <Tooltip
+        title={
+          <span className={styles.tooltip}>
+            Actual size{" "}
+            <kbd className={styles.key}>{ZOOM_PRESET_KEYS.actual}</kbd>
+          </span>
+        }
+        placement="bottom"
+        getPopupContainer={() => container}
       >
-        1:1
-      </div>
+        <div
+          className={styles.preset}
+          role="button"
+          aria-pressed={presets.actualActive}
+          onClick={presets.onActual}
+        >
+          1:1
+        </div>
+      </Tooltip>
     </div>
   );
 };

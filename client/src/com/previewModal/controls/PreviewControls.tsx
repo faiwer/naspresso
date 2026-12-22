@@ -9,6 +9,7 @@ import { createPortal } from "react";
 
 import type { ZoomPresetControls } from "../pan/useZoomFrame";
 import { usePreviewChrome } from "./usePreviewChrome";
+import { useZoomPresetKeys } from "./useZoomPresetKeys";
 import { ZoomPresets } from "./ZoomPresets";
 
 import styles from "./PreviewControls.module.css";
@@ -44,10 +45,12 @@ const PreviewControlsImpl = ({
   presets,
   onNavigate,
   onClose,
+  container,
 }: PreviewControlsProps) => {
   const chrome = usePreviewChrome(viewport);
   const isLast = pos === count - 1;
   const waiting = isLast && isLoading;
+  useZoomPresetKeys({ viewport, presets });
 
   return (
     <div
@@ -80,7 +83,11 @@ const PreviewControlsImpl = ({
         </div>
       )}
       <div className={styles.topRight}>
-        <ZoomPresets className={styles.presets} presets={presets} />
+        <ZoomPresets
+          className={styles.presets}
+          presets={presets}
+          container={container}
+        />
         <div className={clsx(styles.button, styles.close)} onClick={onClose}>
           <CloseOutlined />
         </div>

@@ -215,3 +215,8 @@ export const useZoomFrame = ({
 };
 
 const REST: ZoomPan = { scale: FIT_SCALE, pan: asPan(0, 0) };
+
+export const ZOOM_PRESET_KEYS: Record<"fit" | "actual", string> = {
+  fit: "\\",
+  actual: "0",
+};
