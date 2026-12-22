@@ -1,0 +1,71 @@
+import { DownloadOutlined, EllipsisOutlined } from "@ant-design/icons";
+import { Dropdown } from "antd";
+
+import { getEntryFileUrl } from "../../../api/storage";
+import type { StorageFile } from "../../../api/storage.io";
+
+type PreviewActionsProps = {
+  className: string;
+  container: HTMLElement;
+  file: StorageFile;
+  segments: string[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+export const PreviewActions = ({
+  className,
+  container,
+  file,
+  segments,
+  open,
+  onOpenChange,
+}: PreviewActionsProps) => (
+  <div onPointerDown={(event) => event.stopPropagation()}>
+    <Dropdown
+      trigger={["click"]}
+      placement="bottomRight"
+      getPopupContainer={() => container}
+      open={open}
+      onOpenChange={onOpenChange}
+      menu={{
+        items: [
+          {
+            key: "download",
+            icon: <DownloadOutlined />,
+            label: <DownloadOriginalLink file={file} segments={segments} />,
+          },
+        ],
+      }}
+    >
+      <button
+        type="button"
+        className={className}
+        tabIndex={-1}
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <EllipsisOutlined />
+      </button>
+    </Dropdown>
+  </div>
+);
+
+type DownloadOriginalLinkProps = {
+  file: StorageFile;
+  segments: string[];
+};
+
+const DownloadOriginalLink = ({
+  file,
+  segments,
+}: DownloadOriginalLinkProps) => (
+  <a
+    href={getEntryFileUrl(segments, file, file.originalName != null)}
+    download={file.name}
+    tabIndex={-1}
+  >
+    Download original file
+  </a>
+);

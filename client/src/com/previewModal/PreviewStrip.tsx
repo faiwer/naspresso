@@ -226,6 +226,8 @@ export const PreviewStrip = ({
         onNavigate={onNavigate}
         onClose={onClose}
         presets={pan.presets}
+        file={centerFile}
+        segments={session.segments}
         container={controlsContainer}
       />
     </div>

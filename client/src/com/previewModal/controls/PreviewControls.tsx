@@ -5,9 +5,11 @@ import {
   LoadingOutlined,
 } from "@ant-design/icons";
 import clsx from "clsx";
-import { createPortal } from "react";
+import { createPortal, useState } from "react";
 
+import type { StorageFile } from "../../../api/storage.io";
 import type { ZoomPresetControls } from "../pan/useZoomFrame";
+import { PreviewActions } from "./PreviewActions";
 import { usePreviewChrome } from "./usePreviewChrome";
 import { useZoomPresetKeys } from "./useZoomPresetKeys";
 import { ZoomPresets } from "./ZoomPresets";
@@ -23,6 +25,8 @@ type PreviewControlsProps = {
   /** More files are on the way. */
   isLoading: boolean;
   presets: ZoomPresetControls;
+  file: StorageFile;
+  segments: string[];
   onNavigate: (delta: -1 | 1) => void;
   onClose: () => void;
   /** Target for the React portal. Why? In terms of HTML it should say outside
@@ -43,18 +47,24 @@ const PreviewControlsImpl = ({
   hasMore,
   isLoading,
   presets,
+  file,
+  segments,
   onNavigate,
   onClose,
   container,
 }: PreviewControlsProps) => {
   const chrome = usePreviewChrome(viewport);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const isLast = pos === count - 1;
   const waiting = isLast && isLoading;
   useZoomPresetKeys({ viewport, presets });
 
   return (
     <div
-      className={clsx(styles.layer, chrome.visible && styles.visible)}
+      className={clsx(
+        styles.layer,
+        (chrome.visible || actionsOpen) && styles.visible,
+      )}
       onPointerOver={chrome.onPointerOver}
       onPointerOut={chrome.onPointerOut}
     >
@@ -87,6 +97,14 @@ const PreviewControlsImpl = ({
           className={styles.presets}
           presets={presets}
           container={container}
+        />
+        <PreviewActions
+          className={clsx(styles.button, styles.actions)}
+          container={container}
+          file={file}
+          segments={segments}
+          open={actionsOpen}
+          onOpenChange={setActionsOpen}
         />
         <div className={clsx(styles.button, styles.close)} onClick={onClose}>
           <CloseOutlined />

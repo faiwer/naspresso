@@ -1,4 +1,11 @@
-import { createRoot, useState } from "react";
+import type { DropdownProps } from "antd";
+import {
+  cloneElement,
+  createPortal,
+  createRoot,
+  isValidElement,
+  useState,
+} from "react";
 import { act } from "react/testing";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -16,7 +23,42 @@ vi.mock("@ant-design/icons", () => ({
   ArrowLeftOutlined: () => null,
   ArrowRightOutlined: () => null,
   CloseOutlined: () => null,
+  DownloadOutlined: () => null,
+  EllipsisOutlined: () => null,
   LoadingOutlined: () => null,
+}));
+
+vi.mock("antd", () => ({
+  Tooltip: ({ children }: { children: React.ReactNode }) => children,
+  Dropdown: ({
+    children,
+    getPopupContainer,
+    menu,
+    open,
+    onOpenChange,
+  }: DropdownProps) => {
+    if (!isValidElement(children)) {
+      throw new Error("Expected one dropdown trigger");
+    }
+    return (
+      <>
+        {cloneElement(children, {
+          onClick: () => onOpenChange?.(!open, { source: "trigger" }),
+        })}
+        {open &&
+          createPortal(
+            <div onClick={() => onOpenChange?.(false, { source: "menu" })}>
+              {menu?.items?.map((item) =>
+                item && "label" in item ? (
+                  <div key={item.key}>{item.label}</div>
+                ) : null,
+              )}
+            </div>,
+            nullthrows(getPopupContainer)(document.body),
+          )}
+      </>
+    );
+  },
 }));
 
 describe("PreviewModal", () => {
@@ -549,6 +591,56 @@ describe("PreviewModal zoom presets", () => {
     await modal.changeDpr(1);
     expect(modal.center().style.transform).toBe("");
     expect(modal.activePresets()).toEqual(["Fit"]);
+  });
+});
+
+describe("PreviewModal actions", () => {
+  it("opens inside the dialog and downloads the current original, decoding sealed files", async () => {
+    const modal = await mount(false, true);
+    // The next image has a different on-disk name from its decrypted filename.
+    await modal.updateSession(({ files }) => ({
+      segments: ["album #1"],
+      files: files.map((file) =>
+        file.name === "c.jpg" ? { ...file, originalName: "sealed.npe" } : file,
+      ),
+    }));
+
+    const trigger = nullthrows(
+      modal.dialog.querySelector<HTMLButtonElement>(
+        'button[aria-label="More actions"]',
+      ),
+    );
+    const download = () =>
+      nullthrows(modal.dialog.querySelector<HTMLAnchorElement>("a[download]"));
+
+    // The popup must stay inside the native dialog and keep the idle chrome visible.
+    await act(() => trigger.click());
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const layer = nullthrows(trigger.closest(`.${controlsStyles.layer}`));
+    expect(layer.classList.contains(controlsStyles.visible)).toBe(true);
+    expect(download().textContent).toBe("Download original file");
+    expect(download().getAttribute("href")).toBe(
+      "/api/storage/file/album%20%231/b.jpg",
+    );
+    expect(download().download).toBe("b.jpg");
+
+    // After navigating, the link must target the new file and request decryption.
+    await act(() => trigger.click());
+    expect(layer.classList.contains(controlsStyles.visible)).toBe(false);
+    await modal.navigate("ArrowRight");
+    await act(() => trigger.click());
+    expect(download().getAttribute("href")).toBe(
+      "/api/storage/file/album%20%231/sealed.npe?decode=true",
+    );
+    expect(download().download).toBe("c.jpg");
+
+    // Suppress the actual download so the click can exercise menu dismissal.
+    const link = download();
+    link.addEventListener("click", (event) => event.preventDefault(), {
+      once: true,
+    });
+    await act(() => link.click());
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 });
 

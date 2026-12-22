@@ -61,6 +61,8 @@
 }
 
 .topRight {
+  --preview-compact-control-height: 1.75rem;
+
   position: absolute;
   top: 1.5rem;
   right: 1.5rem;
@@ -69,9 +71,18 @@
   align-items: flex-start;
 }
 
+.actions,
 .close {
   position: static;
   transform: none;
+}
+
+.actions {
+  width: var(--preview-compact-control-height);
+  height: var(--preview-compact-control-height);
+  padding: 0;
+  font-size: 1.25rem;
+  border: none;
 }
 
 .counter {

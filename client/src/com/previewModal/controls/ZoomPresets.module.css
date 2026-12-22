@@ -1,6 +1,6 @@
 .presets {
   display: flex;
-  height: 1.75rem;
+  height: var(--preview-compact-control-height);
   overflow: hidden;
   color: var(--color-preview-chrome-fg);
   border-radius: 999rem;
