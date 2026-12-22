@@ -1,4 +1,8 @@
-import { DownloadOutlined, EllipsisOutlined } from "@ant-design/icons";
+import {
+  DownloadOutlined,
+  EllipsisOutlined,
+  InfoCircleOutlined,
+} from "@ant-design/icons";
 import { Dropdown } from "antd";
 
 import { getEntryFileUrl } from "../../../api/storage";
@@ -11,6 +15,8 @@ type PreviewActionsProps = {
   segments: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  informationOpen: boolean;
+  onToggleInformation: () => void;
 };
 
 export const PreviewActions = ({
@@ -20,6 +26,8 @@ export const PreviewActions = ({
   segments,
   open,
   onOpenChange,
+  informationOpen,
+  onToggleInformation,
 }: PreviewActionsProps) => (
   <div onPointerDown={(event) => event.stopPropagation()}>
     <Dropdown
@@ -34,6 +42,14 @@ export const PreviewActions = ({
             key: "download",
             icon: <DownloadOutlined />,
             label: <DownloadOriginalLink file={file} segments={segments} />,
+          },
+          {
+            key: "information",
+            icon: <InfoCircleOutlined />,
+            label: informationOpen
+              ? "Hide information panel"
+              : "Information panel",
+            onClick: onToggleInformation,
           },
         ],
       }}

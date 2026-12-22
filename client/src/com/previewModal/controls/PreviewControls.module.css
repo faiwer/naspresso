@@ -64,8 +64,8 @@
   --preview-compact-control-height: 1.75rem;
 
   position: absolute;
-  top: 1.5rem;
-  right: 1.5rem;
+  top: var(--preview-edge-inset);
+  right: var(--preview-edge-inset);
   display: flex;
   gap: 0.5rem;
   align-items: flex-start;

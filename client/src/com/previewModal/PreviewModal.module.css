@@ -3,6 +3,8 @@
 }
 
 .overlay {
+  --preview-edge-inset: 1.5rem;
+
   position: fixed;
   inset: 0;
   box-sizing: border-box;

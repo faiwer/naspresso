@@ -25,6 +25,7 @@ vi.mock("@ant-design/icons", () => ({
   CloseOutlined: () => null,
   DownloadOutlined: () => null,
   EllipsisOutlined: () => null,
+  InfoCircleOutlined: () => null,
   LoadingOutlined: () => null,
 }));
 
@@ -50,7 +51,23 @@ vi.mock("antd", () => ({
             <div onClick={() => onOpenChange?.(false, { source: "menu" })}>
               {menu?.items?.map((item) =>
                 item && "label" in item ? (
-                  <div key={item.key}>{item.label}</div>
+                  <div
+                    key={item.key}
+                    role="menuitem"
+                    onClick={(domEvent) => {
+                      if ("onClick" in item) {
+                        const key = String(item.key);
+                        item.onClick?.({
+                          key,
+                          keyPath: [key],
+                          item: domEvent.currentTarget,
+                          domEvent,
+                        });
+                      }
+                    }}
+                  >
+                    {item.label}
+                  </div>
                 ) : null,
               )}
             </div>,
@@ -652,6 +669,92 @@ describe("PreviewModal actions", () => {
     });
     await act(() => link.click());
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps image information visible after chrome idles and updates it on navigation", async () => {
+    const nextName = "A long filename for the next image.jpg";
+    const modal = await mount(false, false, {
+      names: ["a.jpg", "b.jpg", nextName],
+    });
+    await modal.updateSession(({ files }) => ({
+      files: files.map((file) =>
+        file.name === nextName
+          ? {
+              ...file,
+              size: 2 * 1024 ** 2,
+              image: {
+                width: 1200,
+                height: 900,
+                hdr: "gain_map",
+                animated: false,
+              },
+            }
+          : file,
+      ),
+    }));
+    const trigger = nullthrows(
+      modal.dialog.querySelector<HTMLButtonElement>(
+        '[aria-label="More actions"]',
+      ),
+    );
+    const layer = nullthrows(trigger.closest(`.${controlsStyles.layer}`));
+    const panel = () =>
+      modal.dialog.querySelector('section[aria-label="Image information"]');
+    const choose = async (label: string) => {
+      await act(() => trigger.click());
+      const item = Array.from(
+        modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find((element) => element.textContent === label);
+      await act(() => nullthrows(item).click());
+    };
+
+    // The panel starts hidden and opens without becoming part of the fading chrome.
+    expect(panel()).toBeNull();
+    const timer = vi.spyOn(window, "setTimeout");
+    onTestFinished(() => void timer.mockRestore());
+    await modal.centerFrame.move(1, 200, "mouse");
+    await choose("Information panel");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(layer.classList.contains(controlsStyles.visible)).toBe(true);
+    expect(layer.contains(panel())).toBe(false);
+    expect(nullthrows(panel()).textContent).toContain("SDR");
+
+    // The same panel is still present when the chrome's idle timer fires.
+    const timerIndex = timer.mock.calls.findLastIndex(
+      ([, delay]) => delay === 1500,
+    );
+    const [onIdle] = nullthrows(timer.mock.calls[timerIndex]);
+    window.clearTimeout(nullthrows(timer.mock.results[timerIndex]).value);
+    if (typeof onIdle !== "function") throw new Error("Missing chrome timer");
+    await act(() => void onIdle());
+    expect(layer.classList.contains(controlsStyles.visible)).toBe(false);
+    expect(panel()).not.toBeNull();
+
+    // Navigation updates the open panel using the next file's original metadata.
+    await modal.navigate("ArrowRight");
+    const details = nullthrows(panel());
+    expect(
+      Array.from(details.querySelectorAll("dd"), (row) => row.textContent),
+    ).toEqual([
+      "1200 × 900 px",
+      "HDR · Gain map",
+      nextName,
+      "image/jpeg · jpg",
+      "2 MiB",
+    ]);
+    expect(details.querySelector("[title]")?.getAttribute("title")).toBe(
+      nextName,
+    );
+
+    // Either close affordance hides the panel without closing the preview.
+    await choose("Hide information panel");
+    expect(panel()).toBeNull();
+    await choose("Information panel");
+    const close = nullthrows(nullthrows(panel()).querySelector("button"));
+    expect(close.getAttribute("aria-label")).toBe("Hide information panel");
+    await act(() => close.click());
+    expect(panel()).toBeNull();
+    expect(modal.picture()).toBe(nextName);
   });
 });
 

@@ -1,0 +1,59 @@
+.panel {
+  position: absolute;
+  right: var(--preview-edge-inset);
+  bottom: var(--preview-edge-inset);
+  z-index: 1;
+  box-sizing: border-box;
+  /* The centered counter needs half its widest label (9999 / 9999+) plus a 1rem gap. */
+  width: min(22rem, calc(50% - var(--preview-edge-inset) - 5rem));
+  padding: 0.75rem 2rem 0.75rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--color-preview-chrome-fg);
+  background: var(--color-preview-chrome-bg);
+  border-radius: 0.5rem;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+
+.rows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  place-items: center;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+
+  &:hover {
+    background: var(--color-preview-chrome-bg-hover);
+  }
+}
+
+@media (width < 44rem) {
+  .panel {
+    bottom: 4rem;
+    width: min(22rem, calc(100% - 2 * var(--preview-edge-inset)));
+  }
+}

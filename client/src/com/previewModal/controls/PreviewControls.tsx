@@ -10,6 +10,7 @@ import { createPortal, useState } from "react";
 import type { StorageFile } from "../../../api/storage.io";
 import type { ZoomPresetControls } from "../pan/useZoomFrame";
 import { PreviewActions } from "./PreviewActions";
+import { PreviewInformation } from "./PreviewInformation";
 import { usePreviewChrome } from "./usePreviewChrome";
 import { useZoomPresetKeys } from "./useZoomPresetKeys";
 import { ZoomPresets } from "./ZoomPresets";
@@ -55,65 +56,76 @@ const PreviewControlsImpl = ({
 }: PreviewControlsProps) => {
   const chrome = usePreviewChrome(viewport);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [informationOpen, setInformationOpen] = useState(false);
   const isLast = pos === count - 1;
   const waiting = isLast && isLoading;
   useZoomPresetKeys({ viewport, presets });
 
   return (
-    <div
-      className={clsx(
-        styles.layer,
-        (chrome.visible || actionsOpen) && styles.visible,
-      )}
-      onPointerOver={chrome.onPointerOver}
-      onPointerOut={chrome.onPointerOut}
-    >
-      {pos > 0 && (
-        <div
-          className={clsx(styles.button, styles.left)}
-          onClick={() => onNavigate(-1)}
-        >
-          <ArrowLeftOutlined />
+    <>
+      <div
+        className={clsx(
+          styles.layer,
+          (chrome.visible || actionsOpen) && styles.visible,
+        )}
+        onPointerOver={chrome.onPointerOver}
+        onPointerOut={chrome.onPointerOut}
+      >
+        {pos > 0 && (
+          <div
+            className={clsx(styles.button, styles.left)}
+            onClick={() => onNavigate(-1)}
+          >
+            <ArrowLeftOutlined />
+          </div>
+        )}
+        {(!isLast || hasMore) && (
+          <div
+            className={clsx(
+              styles.button,
+              styles.right,
+              waiting && styles.disabled,
+            )}
+            onClick={() => {
+              if (!waiting) {
+                onNavigate(1);
+              }
+            }}
+          >
+            {waiting ? <LoadingOutlined /> : <ArrowRightOutlined />}
+          </div>
+        )}
+        <div className={styles.topRight}>
+          <ZoomPresets
+            className={styles.presets}
+            presets={presets}
+            container={container}
+          />
+          <PreviewActions
+            className={clsx(styles.button, styles.actions)}
+            container={container}
+            file={file}
+            segments={segments}
+            open={actionsOpen}
+            onOpenChange={setActionsOpen}
+            informationOpen={informationOpen}
+            onToggleInformation={() => setInformationOpen((open) => !open)}
+          />
+          <div className={clsx(styles.button, styles.close)} onClick={onClose}>
+            <CloseOutlined />
+          </div>
         </div>
-      )}
-      {(!isLast || hasMore) && (
-        <div
-          className={clsx(
-            styles.button,
-            styles.right,
-            waiting && styles.disabled,
-          )}
-          onClick={() => {
-            if (!waiting) {
-              onNavigate(1);
-            }
-          }}
-        >
-          {waiting ? <LoadingOutlined /> : <ArrowRightOutlined />}
+        <div className={styles.counter}>
+          {pos + 1} / {count}
+          {hasMore && "+"}
         </div>
-      )}
-      <div className={styles.topRight}>
-        <ZoomPresets
-          className={styles.presets}
-          presets={presets}
-          container={container}
-        />
-        <PreviewActions
-          className={clsx(styles.button, styles.actions)}
-          container={container}
+      </div>
+      {informationOpen && (
+        <PreviewInformation
           file={file}
-          segments={segments}
-          open={actionsOpen}
-          onOpenChange={setActionsOpen}
+          onClose={() => setInformationOpen(false)}
         />
-        <div className={clsx(styles.button, styles.close)} onClick={onClose}>
-          <CloseOutlined />
-        </div>
-      </div>
-      <div className={styles.counter}>
-        {pos + 1} / {count}
-        {hasMore && "+"}
-      </div>
-    </div>
+      )}
+    </>
   );
 };
