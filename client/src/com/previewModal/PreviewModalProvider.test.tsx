@@ -9,7 +9,12 @@ import {
   type PreviewHandle,
   type PreviewSession,
 } from "./context";
+import { getUnsupportedImageMimes } from "./formats/imageFormatSupport";
 import { PreviewModalProvider } from "./PreviewModalProvider";
+
+vi.mock("./formats/imageFormatSupport", () => ({
+  getUnsupportedImageMimes: vi.fn(),
+}));
 
 vi.mock("./PreviewModal", () => ({
   PreviewModal: ({
@@ -21,7 +26,11 @@ vi.mock("./PreviewModal", () => ({
     onRequestMore: () => void;
     onClose: () => void;
   }) => (
-    <div className="modal" data-session={JSON.stringify(session)}>
+    <div
+      className="modal"
+      data-session={JSON.stringify(session)}
+      data-unsupported={JSON.stringify([...session.unsupportedImageMimes])}
+    >
       <button className="more" onClick={onRequestMore} />
       <button className="close" onClick={onClose} />
     </div>
@@ -154,7 +163,63 @@ describe("preview handle", () => {
   });
 });
 
-const mount = async (coarse = true, paged = true) => {
+describe("preview image format support", () => {
+  it("starts on mount and waits for the results without fullscreen", async () => {
+    // The provider starts checking support before anyone opens the modal.
+    const formats = Promise.withResolvers<ReadonlySet<string>>();
+    const preview = await mount(false, true, formats.promise);
+    expect(getUnsupportedImageMimes).toHaveBeenCalledOnce();
+
+    // With a fine pointer, only the format check can hold up the opening.
+    await preview.open();
+    expect(preview.isOpen()).toBe(false);
+    expect(preview.request).not.toHaveBeenCalled();
+
+    // The modal opens with the failed MIME type available for source selection.
+    await act(() => formats.resolve(new Set(["image/heic"])));
+    expect(preview.isOpen()).toBe(true);
+    expect(preview.unsupportedImageMimes()).toEqual(["image/heic"]);
+  });
+
+  it("waits for fullscreen even if the format check finishes first", async () => {
+    // A coarse-pointer opening requests fullscreen while the check is pending.
+    const formats = Promise.withResolvers<ReadonlySet<string>>();
+    const preview = await mount(true, true, formats.promise);
+    await preview.open();
+    expect(preview.request).toHaveBeenCalledOnce();
+
+    // Finishing the check first must not show the modal before fullscreen.
+    await act(() => formats.resolve(new Set()));
+    expect(preview.isOpen()).toBe(false);
+
+    // The dialog can now enter the top layer above the fullscreen element.
+    await preview.enterFullscreen();
+    expect(preview.isOpen()).toBe(true);
+  });
+
+  it("does not show a closed opening when the format check settles", async () => {
+    // The caller can cancel an opening before the check settles.
+    const formats = Promise.withResolvers<ReadonlySet<string>>();
+    const preview = await mount(false, true, formats.promise);
+    await preview.open();
+    await act(() => preview.handle().close());
+
+    // Completing the check must not bring back the cancelled opening.
+    await act(() => formats.resolve(new Set()));
+    expect(preview.isOpen()).toBe(false);
+
+    // A new opening can still use the completed result.
+    await preview.open();
+    expect(preview.isOpen()).toBe(true);
+  });
+});
+
+const mount = async (
+  coarse = true,
+  paged = true,
+  formatCheck: Promise<ReadonlySet<string>> = Promise.resolve(new Set()),
+) => {
+  vi.mocked(getUnsupportedImageMimes).mockReset().mockReturnValue(formatCheck);
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -234,18 +299,28 @@ const mount = async (coarse = true, paged = true) => {
     close: () => click(".close"),
     isOpen: () => host.querySelector(".close") != null,
     enterFullscreen: () =>
-      act(() => {
+      act(async () => {
         fullscreenElement = document.documentElement;
         fullscreen.resolve();
+        await fullscreen.promise;
       }),
     rejectFullscreen: () =>
-      act(() => fullscreen.reject(new TypeError("Fullscreen not allowed"))),
+      act(async () => {
+        fullscreen.reject(new TypeError("Fullscreen not allowed"));
+        await fullscreen.promise.catch(() => null);
+      }),
     request,
     exit,
     onNearEnd,
     onClose,
     handle: () => nullthrows(handle),
     requestMore: () => click(".more"),
+    unsupportedImageMimes: (): string[] =>
+      JSON.parse(
+        nullthrows(
+          host.querySelector<HTMLElement>(".modal")?.dataset.unsupported,
+        ),
+      ),
     session: (): PreviewSession =>
       JSON.parse(
         nullthrows(

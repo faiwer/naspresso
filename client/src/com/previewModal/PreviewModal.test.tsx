@@ -503,6 +503,17 @@ describe("PreviewModal zoom presets", () => {
     expect(visible()).toBe(false);
   });
 
+  it("keeps using generated previews at 1:1 for unsupported images", async () => {
+    const modal = await mount(true, true, {
+      mime: "image/heic",
+      unsupportedImageMimes: new Set(["image/heic"]),
+    });
+
+    await modal.clickPreset("1:1");
+    expect(getImageBySize(modal.center(), 2880)).not.toBeNull();
+    expect(modal.dialog.querySelector('img[src*="/file/"]')).toBeNull();
+  });
+
   it("jumps to 1:1, requests the original, and recenters on repeat clicks", async () => {
     const modal = await mount(true, true);
     // At 2dppx only Fit is active, and 1:1 is a plain button.
@@ -702,12 +713,20 @@ type PagingOptions = {
   names?: string[];
   initialPos?: number;
   hasMore?: boolean;
+  mime?: string;
+  unsupportedImageMimes?: ReadonlySet<string>;
 };
 
 const mount = async (
   animate = true,
   large = false,
-  { names, initialPos = 1, hasMore = false }: PagingOptions = {},
+  {
+    names,
+    initialPos = 1,
+    hasMore = false,
+    mime = "image/jpeg",
+    unsupportedImageMimes = new Set(),
+  }: PagingOptions = {},
 ) => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -726,7 +745,7 @@ const mount = async (
     name,
     originalName: null,
     size: 1000,
-    mime: "image/jpeg",
+    mime,
     createdAt: null,
     modifiedAt: 0,
     hasPreview: true,
@@ -741,6 +760,7 @@ const mount = async (
   const initial: PreviewSession = {
     initialPos,
     segments: [],
+    unsupportedImageMimes,
     hasMore,
     isLoading: false,
     files: (

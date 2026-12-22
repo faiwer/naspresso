@@ -19,6 +19,7 @@ import styles from "./PreviewFrame.module.css";
 type PreviewFrameProps = {
   file: StorageFile;
   segments: string[];
+  unsupportedImageMimes: ReadonlySet<string>;
   rememberedSources: Map<string, PreviewSource>;
   pixelRatio: DevicePixelRatio;
   zoom?: FitRelativeScale;
@@ -45,6 +46,7 @@ type PreviewFrameProps = {
 export const PreviewFrame = ({
   file,
   segments,
+  unsupportedImageMimes,
   rememberedSources,
   pixelRatio,
   zoom = FIT_SCALE,
@@ -66,6 +68,7 @@ export const PreviewFrame = ({
     usePreviewImages({
       desired: pickPreviewSource({
         segments,
+        allowOriginal: !unsupportedImageMimes.has(file.mime),
         file,
         width,
         height,

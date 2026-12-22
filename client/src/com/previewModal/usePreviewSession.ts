@@ -3,6 +3,7 @@ import { useRef, useStableCallback, useState } from "react";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import type { OpenPreviewArgs, PreviewHandle, PreviewSession } from "./context";
+import { getUnsupportedImageMimes } from "./formats/imageFormatSupport";
 
 import styles from "./PreviewModal.module.css";
 
@@ -13,9 +14,12 @@ export const usePreviewSession = () => {
 
   const show = async (opening: PreviewOpening) => {
     // The modal must enter the top layer after the fullscreen element.
-    await opening.fullscreen;
+    const [unsupportedImageMimes] = await Promise.all([
+      getUnsupportedImageMimes(),
+      opening.fullscreen,
+    ]);
     if (active.current === opening) {
-      opening.shown = true;
+      opening.session = { ...opening.session, unsupportedImageMimes };
       setSession(opening.session);
     }
   };
@@ -36,10 +40,10 @@ export const usePreviewSession = () => {
 
   const updateSession = (
     opening: PreviewOpening,
-    patch: Partial<PreviewSession>,
+    patch: Partial<Omit<PreviewSession, "unsupportedImageMimes">>,
   ) => {
     opening.session = { ...opening.session, ...patch };
-    if (opening.shown) {
+    if (active.current === opening && opening.session.unsupportedImageMimes) {
       setSession(opening.session);
     }
   };
@@ -58,8 +62,8 @@ export const usePreviewSession = () => {
       document.documentElement.classList.add(styles.scrollLock);
       const opening: PreviewOpening = (active.current = {
         fullscreen,
-        shown: fullscreen == null,
         session: {
+          unsupportedImageMimes: null,
           files,
           initialPos,
           segments,
@@ -70,11 +74,7 @@ export const usePreviewSession = () => {
         onClose: onClose ?? null,
       });
 
-      if (fullscreen) {
-        void show(opening);
-      } else {
-        setSession(opening.session);
-      }
+      void show(opening);
 
       return {
         append: (more) =>
@@ -107,15 +107,16 @@ export const usePreviewSession = () => {
 
 type PreviewOpening = {
   fullscreen: Promise<Element | null> | null;
-  /** The modal renders `session`. Until then, updates only change `session`. */
-  shown: boolean;
-  /** The latest session, ahead of state while fullscreen is pending. */
-  session: PreviewSession;
+  session: PreviewSession | PendingPreviewSession;
   /** Calls the given callback when the user navigates the modal close to the
    * last image. */
   onNearEnd: (() => void) | null;
   /** Calls the given callback when the preview is closed. */
   onClose: (() => void) | null;
+};
+
+type PendingPreviewSession = Omit<PreviewSession, "unsupportedImageMimes"> & {
+  unsupportedImageMimes: null;
 };
 
 const requestPreviewFullscreen = () => {

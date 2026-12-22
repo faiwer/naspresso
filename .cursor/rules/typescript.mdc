@@ -111,6 +111,15 @@ alwaysApply: true
   `shift`, then the key: `Escape`, `ctrl-A`, `cmd-shift-A`. A letter is
   uppercase, and Space is `Space`. `ctrl-Escape` is not `Escape`.
 
+## Frontend tests
+
+- Group related setup, actions, and assertions into scenario steps, with a
+  blank line between steps.
+- Start each step with a short comment explaining the scenario or why the
+  expected behavior matters. For example, `// Finishing the probe first must
+  not open the modal while fullscreen is pending.` Avoid generic labels like
+  `// Arrange` and comments that just repeat the next line.
+
 ## Checks
 
 `npm run typecheck` (tsrs), `npx --no -- oxlint --deny-warnings client` and

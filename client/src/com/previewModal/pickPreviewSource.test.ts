@@ -49,6 +49,25 @@ describe("pickPreviewSource", () => {
     expect(cssWidth * 1.3).toBeLessThan(1101);
     expect(pick(cssWidth, 1.3, 1, source).edge).toBe(1101);
   });
+
+  it("uses a generated preview without overstating the edge of a small original", () => {
+    const source = { ...file, image: image(800), originalName: "photo.npe" };
+    expect(pick(800, 1, 1, source, false)).toEqual({
+      edge: 800,
+      url: "/api/media/preview/1024/photo.npe",
+    });
+  });
+
+  it("caps generated previews at the largest bucket when originals are disallowed", () => {
+    expect(pick(1000, 1, 1, file, false).edge).toBe(1024);
+    expect(pick(2000, 2, 1, file, false)).toEqual({
+      edge: 2880,
+      url: "/api/media/preview/2880/photo.jpg",
+    });
+    expect(pick(1100, 1, 1, { ...file, image: image(1100) }, false).edge).toBe(
+      1100,
+    );
+  });
 });
 
 const image = (width: number, animated = false): StorageFile["image"] => ({
@@ -70,11 +89,18 @@ const file: StorageFile = {
   image: image(4000),
 };
 
-const pick = (width: number, pixelRatio = 1, zoom = 1, source = file) =>
+const pick = (
+  width: number,
+  pixelRatio = 1,
+  zoom = 1,
+  source = file,
+  allowOriginal = true,
+) =>
   pickPreviewSource({
     ...asCssPixelSize({ width, height: width / 2 }),
     pixelRatio: asDevicePixelRatio(pixelRatio),
     zoom: asFitRelativeScale(zoom),
     file: source,
+    allowOriginal,
     segments: [],
   });

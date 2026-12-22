@@ -1,6 +1,8 @@
 import { useMemo, type ReactNode } from "react";
 
+import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import { PreviewModalContext } from "./context";
+import { getUnsupportedImageMimes } from "./formats/imageFormatSupport";
 import { PreviewModal } from "./PreviewModal";
 import { usePreviewSession } from "./usePreviewSession";
 
@@ -14,6 +16,9 @@ export const PreviewModalProvider = ({
 }: PreviewModalProviderProps) => {
   const { session, openPreviewModal, requestMore, close } = usePreviewSession();
   const api = useMemo(() => ({ openPreviewModal }), [openPreviewModal]);
+
+  // Warm up the image format check.
+  useAsyncEffect(() => void getUnsupportedImageMimes(), []);
 
   return (
     <PreviewModalContext.Provider value={api}>
