@@ -2,18 +2,21 @@
   position: absolute;
   inset: 0;
   z-index: 1;
+  /* Hidden chrome and gaps pass pointer events through to the viewport. */
   pointer-events: none;
   opacity: 0;
   transition: opacity 200ms;
-
-  > * {
-    /* A long-press lands on whatever is underneath, not on a faded control. */
-    pointer-events: none;
-    touch-action: none;
-  }
 }
 
-.visible > * {
+.button,
+.presets,
+.counter {
+  touch-action: none;
+}
+
+.visible .button,
+.visible .presets,
+.visible .counter {
   pointer-events: auto;
 }
 
@@ -57,9 +60,17 @@
   }
 }
 
-.close {
+.topRight {
+  position: absolute;
   top: 1.5rem;
   right: 1.5rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.close {
+  position: static;
   transform: none;
 }
 

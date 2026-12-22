@@ -6,7 +6,6 @@ import { updateIfChanged } from "../../core/helpers/object";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import { usePixelRatio } from "../../core/hooks/usePixelRatio";
 import type { PreviewSession } from "./context";
-import { PreviewControls } from "./controls/PreviewControls";
 import { UpgradeIndicator } from "./controls/UpgradeIndicator";
 import type { PreviewSource } from "./pickPreviewSource";
 import { asCssPixelSize, type CssPixelSize } from "./pixels";
@@ -31,6 +30,11 @@ export const PreviewModal = ({
 }: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  // Should be outside of <PreviewStip/> in HTML but inside logically. Thus,
+  // <PreviewControls/> uses a portal to render into this container, made here.
+  const [controlsContainer, setControlsContainer] =
+    useState<HTMLDivElement | null>(null);
+
   const [viewportSize, setViewportSize] = useState<MeasuredViewport | null>(
     null,
   );
@@ -124,8 +128,9 @@ export const PreviewModal = ({
           <PreviewStrip
             files={session.files}
             pos={pos}
-            segments={session.segments}
+            session={session}
             rememberedSources={rememberedSources}
+            controlsContainer={nullthrows(controlsContainer)}
             viewport={viewport}
             translateX={swipe.translateX}
             swipeReleasing={swipe.settling}
@@ -136,21 +141,13 @@ export const PreviewModal = ({
             cancelPendingSwipe={swipe.cancelPending}
             isZoomedRef={zoomedRef}
             onUpgradingChange={setUpgrading}
+            onNavigate={navigate}
+            onClose={onClose}
           />
         )}
       </div>
       <UpgradeIndicator visible={upgrading} />
-      {viewport && (
-        <PreviewControls
-          viewport={viewport.element}
-          pos={pos}
-          count={session.files.length}
-          hasMore={session.hasMore}
-          isLoading={session.isLoading}
-          onNavigate={navigate}
-          onClose={onClose}
-        />
-      )}
+      <div ref={setControlsContainer} />
     </dialog>
   );
 };

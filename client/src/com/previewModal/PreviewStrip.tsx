@@ -4,6 +4,8 @@ import type { StorageFile } from "../../api/storage.io";
 import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
+import type { PreviewSession } from "./context";
+import { PreviewControls } from "./controls/PreviewControls";
 import { fittedSize, type Viewport } from "./fittedSize";
 import { isFrameEnabled, type FrameSide } from "./frameEnabled";
 import { usePreviewPan } from "./pan/usePreviewPan";
@@ -20,10 +22,13 @@ import { useFrameMotion } from "./useFrameMotion";
 
 import styles from "./PreviewModal.module.css";
 
-type PreviewStripProps = {
+type PreviewStripProps = Pick<
+  React.ComponentProps<typeof PreviewControls>,
+  "onClose" | "onNavigate"
+> & {
   files: StorageFile[];
   pos: number;
-  segments: string[];
+  session: PreviewSession;
   rememberedSources: Map<string, PreviewSource>;
   viewport: Viewport & { element: HTMLElement };
   translateX: CssPixels;
@@ -39,13 +44,15 @@ type PreviewStripProps = {
   isZoomedRef: { current: boolean };
   /** Reports whether the center frame is loading a larger image. */
   onUpgradingChange: (upgrading: boolean) => void;
+  /** Target for the <PreviewControls/>'s React portal. */
+  controlsContainer: HTMLElement;
 };
 
 /** The current image and the neighbors flush with the viewport edges. */
 export const PreviewStrip = ({
   files,
   pos,
-  segments,
+  session,
   rememberedSources,
   viewport,
   translateX,
@@ -57,6 +64,9 @@ export const PreviewStrip = ({
   cancelPendingSwipe,
   isZoomedRef,
   onUpgradingChange,
+  onNavigate,
+  onClose,
+  controlsContainer,
 }: PreviewStripProps) => {
   const { pixelRatio } = viewport;
   const centerFile = nullthrows(files[pos]);
@@ -158,7 +168,7 @@ export const PreviewStrip = ({
         <PreviewFrame
           key={leftFile.name}
           file={leftFile}
-          segments={segments}
+          segments={session.segments}
           rememberedSources={rememberedSources}
           pixelRatio={pixelRatio}
           side="left"
@@ -176,7 +186,7 @@ export const PreviewStrip = ({
       <PreviewFrame
         key={centerFile.name}
         file={centerFile}
-        segments={segments}
+        segments={session.segments}
         rememberedSources={rememberedSources}
         pixelRatio={pixelRatio}
         zoom={pan.sourceScale}
@@ -197,7 +207,7 @@ export const PreviewStrip = ({
         <PreviewFrame
           key={rightFile.name}
           file={rightFile}
-          segments={segments}
+          segments={session.segments}
           rememberedSources={rememberedSources}
           pixelRatio={pixelRatio}
           side="right"
@@ -207,6 +217,17 @@ export const PreviewStrip = ({
           {...nullthrows(rightBox)}
         />
       )}
+      <PreviewControls
+        viewport={viewport.element}
+        pos={pos}
+        count={session.files.length}
+        hasMore={session.hasMore}
+        isLoading={session.isLoading}
+        onNavigate={onNavigate}
+        onClose={onClose}
+        presets={pan.presets}
+        container={controlsContainer}
+      />
     </div>
   );
 };

@@ -1,0 +1,28 @@
+.presets {
+  display: flex;
+  height: 1.75rem;
+  overflow: hidden;
+  color: var(--color-preview-chrome-fg);
+  border-radius: 999rem;
+  user-select: none;
+  gap: 0.1rem;
+}
+
+.preset {
+  display: grid;
+  min-width: 2.5rem;
+  padding-inline: 0.5rem;
+  place-items: center;
+  font-size: 0.875rem;
+  cursor: pointer;
+  background: var(--color-preview-chrome-bg);
+
+  &:hover,
+  &[aria-pressed="true"] {
+    background: var(--color-preview-chrome-bg-hover);
+  }
+
+  &[aria-pressed="true"] {
+    cursor: default;
+  }
+}

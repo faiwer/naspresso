@@ -409,6 +409,149 @@ describe("PreviewModal", () => {
   });
 });
 
+describe("PreviewModal zoom presets", () => {
+  it("shows, holds, and hides the presets with the rest of the chrome", async () => {
+    const modal = await mount(true, true);
+    const layer = nullthrows(
+      modal.preset("Fit").closest(`.${controlsStyles.layer}`),
+    );
+    const visible = () => layer.classList.contains(controlsStyles.visible);
+    const timer = vi.spyOn(window, "setTimeout");
+    const cancelTimer = vi.spyOn(window, "clearTimeout");
+    onTestFinished(() => {
+      timer.mockRestore();
+      cancelTimer.mockRestore();
+    });
+
+    // The chrome starts hidden and appears on the first mouse move.
+    expect(visible()).toBe(false);
+    await modal.centerFrame.move(1, 200, "mouse");
+    expect(visible()).toBe(true);
+
+    const hover = (type: "pointerover" | "pointerout") =>
+      act(() => {
+        modal
+          .preset("Fit")
+          .dispatchEvent(
+            new PointerEvent(type, { pointerType: "mouse", bubbles: true }),
+          );
+      });
+    const findIdleTimer = () => {
+      const index = timer.mock.calls.findLastIndex(
+        ([, delay]) => delay === 1500,
+      );
+      return nullthrows(timer.mock.results[index]).value;
+    };
+    // Hovering the presets cancels the pending idle timer, so they stay up.
+    const beforeHover = findIdleTimer();
+    await hover("pointerover");
+    expect(visible()).toBe(true);
+    expect(cancelTimer).toHaveBeenCalledWith(beforeHover);
+
+    // Leaving them starts a fresh 1500ms timer, and it hides the chrome.
+    await hover("pointerout");
+    const afterHover = findIdleTimer();
+    expect(afterHover).not.toBe(beforeHover);
+    window.clearTimeout(afterHover);
+    const [onIdle] = nullthrows(
+      timer.mock.calls.findLast(([, delay]) => delay === 1500),
+    );
+    if (typeof onIdle !== "function") throw new Error("Missing chrome timer");
+    await act(() => void onIdle());
+    expect(visible()).toBe(false);
+  });
+
+  it("jumps to 1:1, requests the original, and recenters on repeat clicks", async () => {
+    const modal = await mount(true, true);
+    // At 2dppx only Fit is active, and 1:1 is a plain button.
+    expect(modal.activePresets()).toEqual(["Fit"]);
+    expect(modal.preset("1:1").hasAttribute("tabindex")).toBe(false);
+
+    // 1:1 is 5× Fit for a 4000px picture, jumps without a transition, and
+    // asks for the original file.
+    await modal.clickPreset("1:1");
+    const centered = modal.center().style.transform;
+    expect(centered).toContain("scale(5)");
+    expect(modal.center().style.transition).toBe("");
+    expect(modal.center().querySelector('img[src*="/file/"]')).not.toBeNull();
+    expect(modal.activePresets()).toEqual(["1:1"]);
+
+    // Panning keeps the scale at 1:1 but moves the picture off center.
+    await modal.centerFrame.down(1, 200);
+    await modal.centerFrame.move(1, 250);
+    await modal.centerFrame.up(1, 250);
+    expect(modal.center().style.transform).not.toBe(centered);
+    expect(modal.activePresets()).toEqual(["1:1"]);
+
+    // Clicking 1:1 again recenters, and Fit clears the transform.
+    await modal.clickPreset("1:1");
+    expect(modal.center().style.transform).toBe(centered);
+    await modal.clickPreset("Fit");
+    expect(modal.center().style.transform).toBe("");
+    expect(modal.activePresets()).toEqual(["Fit"]);
+  });
+
+  it("highlights neither preset at custom zoom and restores Fit after spring-back", async () => {
+    const modal = await mount(true, true);
+    // A pinch below 1× springs back, and the settled frame is Fit again.
+    await modal.centerFrame.shrink();
+    await modal.dispatchTransitionEnd(modal.center());
+    expect(modal.activePresets()).toEqual(["Fit"]);
+
+    // A pinch to 1.5× is neither Fit nor 1:1.
+    await modal.centerFrame.down(1, 150);
+    await modal.centerFrame.down(2, 250);
+    await modal.centerFrame.move(2, 300);
+    await modal.centerFrame.up(2, 300);
+    await modal.centerFrame.up(1, 150);
+    expect(modal.activePresets()).toEqual([]);
+  });
+
+  it("jumps out of a running spring without animating to the preset", async () => {
+    const modal = await mount(true, true);
+    // The spring back to Fit is still running.
+    await modal.centerFrame.shrink();
+    expect(modal.center().style.transition).toContain("transform");
+
+    // 1:1 replaces it immediately, with no transition of its own.
+    await modal.clickPreset("1:1");
+    expect(modal.center().style.transition).toBe("");
+    expect(modal.center().style.transform).toContain("scale(5)");
+    expect(modal.activePresets()).toEqual(["1:1"]);
+  });
+
+  it("1x1: updates native zoom on DPR changes and resets to Fit on navigation", async () => {
+    const modal = await mount(true, true);
+    // 1:1 is 5× Fit at 2dppx. Doubling the DPR halves it to 2.5×.
+    await modal.clickPreset("1:1");
+    await modal.changeDpr(4);
+    expect(modal.center().style.transform).toContain("scale(2.5)");
+    expect(modal.activePresets()).toEqual(["1:1"]);
+
+    // Navigating drops the zoom, so the next picture opens at Fit.
+    const next = nullthrows(
+      modal.dialog.querySelector<HTMLElement>(`.${controlsStyles.right}`),
+    );
+    await act(() => next.click());
+    await modal.dispatchTransitionEnd(modal.track);
+    expect(modal.picture()).toBe("c.jpg");
+    expect(modal.center().style.transform).toBe("");
+    expect(modal.activePresets()).toEqual(["Fit"]);
+  });
+
+  it("hides both at native Fit and shows Fit when DPR separates them", async () => {
+    // An 800px picture on the 400px viewport at 2dppx fits at 1:1, so the
+    // two presets coincide and neither is shown.
+    const modal = await mount();
+    expect(modal.activePresets()).toEqual([]);
+
+    // At 1dppx the native size is 2× Fit, so Fit is shown on its own.
+    await modal.changeDpr(1);
+    expect(modal.center().style.transform).toBe("");
+    expect(modal.activePresets()).toEqual(["Fit"]);
+  });
+});
+
 describe("PreviewModal paging", () => {
   it("asks for more within 3 of the last image, once per position", async () => {
     const modal = await mount(true, false, {
@@ -545,6 +688,12 @@ const mount = async (
   const center = () =>
     nullthrows(track.querySelector<HTMLElement>(`.${frameStyles.center}`));
 
+  const presets = () => [
+    ...dialog.querySelectorAll<HTMLElement>("[aria-pressed]"),
+  ];
+  const preset = (label: string) =>
+    nullthrows(presets().find((button) => button.textContent === label));
+
   const pointer =
     (type: string) =>
     (pointerId: number, clientX: number, pointerType = "touch") =>
@@ -574,8 +723,15 @@ const mount = async (
     });
 
   return {
+    dialog,
     track,
     center,
+    preset,
+    clickPreset: (label: string) => act(() => preset(label).click()),
+    activePresets: () =>
+      presets()
+        .filter((button) => button.getAttribute("aria-pressed") === "true")
+        .map((button) => button.textContent),
     onRequestMore,
     picture: () => dialog.getAttribute("aria-label"),
     counter: () =>

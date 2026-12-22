@@ -256,6 +256,30 @@ describe("changing pictures", () => {
 });
 
 describe("resizing while zoomed", () => {
+  it("recomputes native zoom and clamps pan when the fitted size changes", async () => {
+    const frame = await mount();
+
+    // 1:1 on the 400px viewport is 2× the fitted picture. Panning 180px right
+    // reaches the 200px limit.
+    await act(frame.pan().presets.onActual);
+    await frame.down(1, 150);
+    await frame.move(1, 330);
+    await frame.up(1, 330);
+    frame.expectTransform(2, 180);
+
+    // A 600px-wide viewport fits the picture at 500px, so 1:1 drops to 1.6×
+    // and the pan limit shrinks to 100px.
+    await frame.resize(600, 500);
+    frame.expectTransform(1.6, 100);
+    expect(frame.pan().presets.actualActive).toBe(true);
+
+    // At 800px the picture fits natively, so Fit and 1:1 are the same scale.
+    await frame.resize(800, 800);
+    expect(frame.pan().transform).toBeNull();
+    expect(frame.pan().presets.fitActive).toBe(true);
+    expect(frame.pan().presets.actualActive).toBe(true);
+  });
+
   it("preserves legal pan and clamps it when the viewport gets wider", async () => {
     const frame = await mount();
     await frame.zoomIn();
@@ -623,6 +647,18 @@ describe("inertial pan", () => {
     await frame.up(1, 150);
     await advance();
     expect(frame.pan().transform).toBe(stopped);
+  });
+
+  it("stops on a repeated 1:1 preset and does not undo the recenter", async () => {
+    const frame = await setup();
+    await frame.up(1, 120, 20);
+    await advance();
+    expect(frame.pan().presets.actualActive).toBe(true);
+
+    await act(frame.pan().presets.onActual);
+    frame.expectTransform(2, 0);
+    await advance();
+    frame.expectTransform(2, 0);
   });
 
   it("re-grabs the moving image and lets a second finger start a pinch", async () => {

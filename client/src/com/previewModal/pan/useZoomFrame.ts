@@ -20,6 +20,13 @@ import {
   type ZoomPan,
 } from "./zoomPan";
 
+export type ZoomPresetControls = {
+  fitActive: boolean;
+  actualActive: boolean;
+  onFit: () => void;
+  onActual: () => void;
+};
+
 type UseZoomFrameArgs = {
   pos: number;
   fitted: CssPixelSize;
@@ -58,7 +65,9 @@ export const useZoomFrame = ({
   const releasingRef = useRef(false);
 
   const maxScale = asFitRelativeScale(2 * actualScale);
-  const shown = rubberZoomPan(zoomPan, maxScale, fitted, viewport);
+  const previousActualScale = useRef(actualScale);
+  const frameZoomPan = zoomPos === pos ? zoomPan : REST;
+  const shown = rubberZoomPan(frameZoomPan, maxScale, fitted, viewport);
 
   useLayoutEffect(
     () => stopInertia,
@@ -90,13 +99,34 @@ export const useZoomFrame = ({
 
   // A resize can change the spring's destination while it's running.
   useLayoutEffect(() => {
-    const next = clampZoomPan(zoomPanRef.current, maxScale, fitted, viewport);
-    if (isDeepEqual(next, zoomPanRef.current)) return;
+    const previous = zoomPanRef.current;
+    // Fit takes precedence when the old Fit and 1:1 scales were equal.
+    const wasActual =
+      previous.scale !== FIT_SCALE &&
+      previous.scale === previousActualScale.current;
+    previousActualScale.current = actualScale;
+
+    const next = clampZoomPan(
+      wasActual
+        ? // Preserve 1:1 when the fitted size or pixel density changes.
+          { ...previous, scale: actualScale }
+        : previous,
+      maxScale,
+      fitted,
+      viewport,
+    );
+    if (isDeepEqual(next, previous)) return;
 
     zoomedRef.current = releasingRef.current || next.scale > 1;
     zoomPanRef.current = next;
     setZoomPan(next);
-  }, [viewport.width, viewport.height, fitted.width, fitted.height, maxScale]);
+  }, [
+    viewport.width,
+    viewport.height,
+    fitted.width,
+    fitted.height,
+    actualScale,
+  ]);
 
   const onChange = (next: ZoomPan) => {
     // Update the ref, don't wait for the next render, further touch events may
@@ -104,6 +134,13 @@ export const useZoomFrame = ({
     zoomPanRef.current = next;
     zoomedRef.current = next.scale !== 1;
     setZoomPan(next);
+  };
+
+  const applyPreset = (scale: FitRelativeScale) => {
+    stopInertia();
+    releasingRef.current = false;
+    setReleasing(false);
+    onChange({ ...REST, scale });
   };
 
   /** The user lifted their finger(s). */
@@ -158,13 +195,13 @@ export const useZoomFrame = ({
   };
 
   return {
-    sourceScale:
-      zoomPos === pos
-        ? clampScale(zoomPan.scale, maxScale)
-        : // The first render after navigation. The picture just appeared, so
-          // the user has not zoomed or panned it. The state still holds the
-          // previous picture's zoom, because the reset effect has not run yet.
-          FIT_SCALE,
+    sourceScale: clampScale(frameZoomPan.scale, maxScale),
+    presets: {
+      fitActive: frameZoomPan.scale === FIT_SCALE,
+      actualActive: frameZoomPan.scale === actualScale,
+      onFit: () => applyPreset(FIT_SCALE),
+      onActual: () => applyPreset(actualScale),
+    },
     zoomed: shown.scale > 1,
     transform: getCenterFrameTransform(shown, releasing),
     releasing,

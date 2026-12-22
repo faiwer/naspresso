@@ -5,30 +5,43 @@ import {
   LoadingOutlined,
 } from "@ant-design/icons";
 import clsx from "clsx";
+import { createPortal } from "react";
 
+import type { ZoomPresetControls } from "../pan/useZoomFrame";
 import { usePreviewChrome } from "./usePreviewChrome";
+import { ZoomPresets } from "./ZoomPresets";
 
 import styles from "./PreviewControls.module.css";
 
 type PreviewControlsProps = {
-  viewport: HTMLDivElement;
+  viewport: HTMLElement;
   pos: number;
   count: number;
   /** More files may follow the last one. */
   hasMore: boolean;
   /** More files are on the way. */
   isLoading: boolean;
+  presets: ZoomPresetControls;
   onNavigate: (delta: -1 | 1) => void;
   onClose: () => void;
+  /** Target for the React portal. Why? In terms of HTML it should say outside
+   * of the <PreviewStrip/>. But <PreviewStip/> is the data source for some of
+   * the controls. */
+  container: HTMLElement;
 };
 
-/** Mouse controls over the preview: arrows, close, and the current position. */
-export const PreviewControls = ({
+export const PreviewControls = (props: PreviewControlsProps) => {
+  return createPortal(<PreviewControlsImpl {...props} />, props.container);
+};
+
+/** Mouse controls over the preview: navigation, zoom, and close. */
+const PreviewControlsImpl = ({
   viewport,
   pos,
   count,
   hasMore,
   isLoading,
+  presets,
   onNavigate,
   onClose,
 }: PreviewControlsProps) => {
@@ -66,8 +79,11 @@ export const PreviewControls = ({
           {waiting ? <LoadingOutlined /> : <ArrowRightOutlined />}
         </div>
       )}
-      <div className={clsx(styles.button, styles.close)} onClick={onClose}>
-        <CloseOutlined />
+      <div className={styles.topRight}>
+        <ZoomPresets className={styles.presets} presets={presets} />
+        <div className={clsx(styles.button, styles.close)} onClick={onClose}>
+          <CloseOutlined />
+        </div>
       </div>
       <div className={styles.counter}>
         {pos + 1} / {count}
