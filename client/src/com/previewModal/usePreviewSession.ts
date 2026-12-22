@@ -4,6 +4,8 @@ import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import type { OpenPreviewArgs, PreviewHandle, PreviewSession } from "./context";
 
+import styles from "./PreviewModal.module.css";
+
 /** Manages the preview session and any fullscreen mode it enters. */
 export const usePreviewSession = () => {
   const [session, setSession] = useState<PreviewSession | null>(null);
@@ -21,6 +23,7 @@ export const usePreviewSession = () => {
   const release = useStableCallback(() => {
     const { fullscreen } = active.current ?? {};
     active.current = null;
+    document.documentElement.classList.remove(styles.scrollLock);
     void exitPreviewFullscreen(fullscreen ?? null);
   });
 
@@ -50,6 +53,9 @@ export const usePreviewSession = () => {
       nullthrows(files[initialPos], "File not found");
 
       const fullscreen = requestPreviewFullscreen();
+      // The modal covers the layout viewport only, so the document's scrollbar
+      // would stay visible in the gutter beside it.
+      document.documentElement.classList.add(styles.scrollLock);
       const opening: PreviewOpening = (active.current = {
         fullscreen,
         shown: fullscreen == null,
