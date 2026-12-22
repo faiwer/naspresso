@@ -1,28 +1,44 @@
+import { asCssPixels, type CssPixels, type CssPixelSize } from "../pixels";
 import { rubberBand, unrubberBand } from "../rubberBand";
+import { asFitRelativeScale, type FitRelativeScale } from "../scales";
 
-export type Pan = { x: number; y: number };
+/** Two coordinates or offsets in CSS pixels. */
+export type Pan = { x: CssPixels; y: CssPixels };
+
+export const asPan = (x: number, y: number): Pan => ({
+  x: asCssPixels(x),
+  y: asCssPixels(y),
+});
 
 export type ZoomPan = {
-  scale: number;
+  scale: FitRelativeScale;
   pan: Pan;
 };
 
-export type Size = { width: number; height: number };
-
 /** The legal scale. A gesture may rubber past these ends. */
-export const clampScale = (scale: number, maxScale: number): number =>
-  Math.min(Math.max(scale, 1), maxScale);
+export const clampScale = (
+  scale: FitRelativeScale,
+  maxScale: FitRelativeScale,
+): FitRelativeScale =>
+  asFitRelativeScale(Math.min(Math.max(scale, 1), maxScale));
 
 /**
  * Resist zooming beyond the legal scale range. Either end gives a quarter
  * of its scale as headroom: zooming out approaches 0.75, zooming in
  * approaches `maxScale * 1.25`.
  */
-export const rubberScale = (scale: number, maxScale: number): number => {
+export const rubberScale = (
+  scale: FitRelativeScale,
+  maxScale: FitRelativeScale,
+): FitRelativeScale => {
   if (scale > maxScale) {
-    return maxScale + rubberBand(scale - maxScale, maxScale / 4);
+    return asFitRelativeScale(
+      maxScale + rubberBand(scale - maxScale, maxScale / 4),
+    );
   }
-  if (scale < 1) return 1 - rubberBand(1 - scale, 1);
+  if (scale < 1) {
+    return asFitRelativeScale(1 - rubberBand(1 - scale, 1));
+  }
   return scale;
 };
 
@@ -31,31 +47,31 @@ export const rubberScale = (scale: number, maxScale: number): number => {
  * Positive `x` moves the picture right.
  */
 export const getPanLimit = (
-  fitted: Size,
-  viewport: Size,
-  scale: number,
-): Pan => ({
-  x: Math.max(0, (fitted.width * scale - viewport.width) / 2),
-  y: Math.max(0, (fitted.height * scale - viewport.height) / 2),
-});
+  fitted: CssPixelSize,
+  viewport: CssPixelSize,
+  scale: FitRelativeScale,
+): Pan =>
+  asPan(
+    Math.max(0, (fitted.width * scale - viewport.width) / 2),
+    Math.max(0, (fitted.height * scale - viewport.height) / 2),
+  );
 
-export const clampPan = (pan: Pan, limit: Pan): Pan => ({
-  x: clamp(pan.x, -limit.x, limit.x),
-  y: clamp(pan.y, -limit.y, limit.y),
-});
+export const clampPan = (pan: Pan, limit: Pan): Pan =>
+  asPan(clamp(pan.x, -limit.x, limit.x), clamp(pan.y, -limit.y, limit.y));
 
 /** Pan past the limit, resisted. Inside the limit the pan is unchanged. */
-export const rubberPan = (pan: Pan, limit: Pan, viewport: Size): Pan => ({
-  x: rubberAxis(pan.x, limit.x, viewport.width),
-  y: rubberAxis(pan.y, limit.y, viewport.height),
-});
+export const rubberPan = (pan: Pan, limit: Pan, viewport: CssPixelSize): Pan =>
+  asPan(
+    rubberAxis(pan.x, limit.x, viewport.width),
+    rubberAxis(pan.y, limit.y, viewport.height),
+  );
 
 /** Pan limits depend on the displayed scale, not the raw pinch distance. */
 export const rubberZoomPan = (
   zoomPan: ZoomPan,
-  maxScale: number,
-  fitted: Size,
-  viewport: Size,
+  maxScale: FitRelativeScale,
+  fitted: CssPixelSize,
+  viewport: CssPixelSize,
 ): ZoomPan => {
   const scale = rubberScale(zoomPan.scale, maxScale);
   return {
@@ -66,9 +82,9 @@ export const rubberZoomPan = (
 
 export const clampZoomPan = (
   zoomPan: ZoomPan,
-  maxScale: number,
-  fitted: Size,
-  viewport: Size,
+  maxScale: FitRelativeScale,
+  fitted: CssPixelSize,
+  viewport: CssPixelSize,
 ): ZoomPan => {
   const scale = clampScale(zoomPan.scale, maxScale);
   return {
@@ -84,18 +100,18 @@ export const clampZoomPan = (
  */
 export const focalPan = (
   pan: Pan,
-  scale: number,
-  nextScale: number,
+  scale: FitRelativeScale,
+  nextScale: FitRelativeScale,
   focal: Pan,
   viewportCenter: Pan,
 ): Pan => {
   if (scale === 0) return pan;
 
   const ratio = nextScale / scale;
-  return {
-    x: (focal.x - viewportCenter.x) * (1 - ratio) + pan.x * ratio,
-    y: (focal.y - viewportCenter.y) * (1 - ratio) + pan.y * ratio,
-  };
+  return asPan(
+    (focal.x - viewportCenter.x) * (1 - ratio) + pan.x * ratio,
+    (focal.y - viewportCenter.y) * (1 - ratio) + pan.y * ratio,
+  );
 };
 
 /**
@@ -104,36 +120,36 @@ export const focalPan = (
  */
 export const zoomAt = (
   current: ZoomPan,
-  requestedScale: number,
+  requestedScale: FitRelativeScale,
   focal: Pan,
-  maxScale: number,
-  fitted: Size,
-  viewport: Size,
+  maxScale: FitRelativeScale,
+  fitted: CssPixelSize,
+  viewport: CssPixelSize,
 ): ZoomPan => {
   const scale = clampScale(requestedScale, maxScale);
   if (scale === current.scale) return current;
 
-  const center = { x: viewport.width / 2, y: viewport.height / 2 };
+  const center = asPan(viewport.width / 2, viewport.height / 2);
   const pan = focalPan(current.pan, current.scale, scale, focal, center);
   return { scale, pan: clampPan(pan, getPanLimit(fitted, viewport, scale)) };
 };
 
 /** Raw scale and pan relative to the moment the second finger landed. */
 export const pinchZoom = (
-  start: ZoomPan & { midpoint: Pan; distance: number },
-  sample: { midpoint: Pan; distance: number },
-  maxScale: number,
-  fitted: Size,
-  viewport: Size,
+  start: ZoomPan & { midpoint: Pan; distance: CssPixels },
+  sample: { midpoint: Pan; distance: CssPixels },
+  maxScale: FitRelativeScale,
+  fitted: CssPixelSize,
+  viewport: CssPixelSize,
 ): ZoomPan => {
   const rawScale =
     start.distance > 0
-      ? start.scale * (sample.distance / start.distance)
+      ? asFitRelativeScale(start.scale * (sample.distance / start.distance))
       : start.scale;
 
   // The viewport fills the window with no margin or padding, so its center
   // in client pixels is half its size.
-  const viewportCenter = { x: viewport.width / 2, y: viewport.height / 2 };
+  const viewportCenter = asPan(viewport.width / 2, viewport.height / 2);
   const startScale = rubberScale(start.scale, maxScale);
   const startLimit = getPanLimit(fitted, viewport, startScale);
   const scale = rubberScale(rawScale, maxScale);
@@ -165,10 +181,10 @@ export const pinchZoom = (
   );
   return {
     scale: rawScale,
-    pan: {
-      x: x + sample.midpoint.x - start.midpoint.x,
-      y: y + sample.midpoint.y - start.midpoint.y,
-    },
+    pan: asPan(
+      x + sample.midpoint.x - start.midpoint.x,
+      y + sample.midpoint.y - start.midpoint.y,
+    ),
   };
 };
 

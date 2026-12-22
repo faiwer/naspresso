@@ -2,6 +2,7 @@ import { useRef } from "react";
 
 import type { StorageFile } from "../../../api/storage.io";
 import type { Viewport } from "../fittedSize";
+import { asCssPixels, type CssPixels } from "../pixels";
 import {
   getCommitDelta,
   dragTranslate,
@@ -70,7 +71,7 @@ export const useDragGesture = ({
     }
 
     const currentWidth = frameWidth(files[pos], viewport);
-    const neighbor = neighborAt(files, pos, sample.dx, viewport);
+    const neighbor = neighborAt(files, pos, getSwipeSide(sample.dx), viewport);
     setMotion((prev) => ({
       ...prev,
       translateX: dragTranslate(
@@ -100,16 +101,16 @@ export const useDragGesture = ({
       return; // The movement was too short to be a real drag.
     }
 
-    const { dx, velocityX } = sampleRelease(drag, event);
+    const { dx, velocityXPerMs } = sampleRelease(drag, event);
     const currentWidth = frameWidth(files[pos], viewport);
-    const neighbor = neighborAt(files, pos, dx, viewport);
+    const neighbor = neighborAt(files, pos, getSwipeSide(dx), viewport);
     const snapDistance = neighbor
       ? getSnapDistance(viewport.width, currentWidth)
       : null;
-    const delta = getCommitDelta(dx, velocityX, snapDistance);
+    const delta = getCommitDelta(dx, velocityXPerMs, snapDistance);
     const translateX =
       delta === 0 || snapDistance == null
-        ? 0
+        ? asCssPixels(0)
         : commitTranslate(delta, snapDistance);
 
     setMotion((prev) => ({
@@ -145,3 +146,6 @@ export const useDragGesture = ({
     cancelPending,
   };
 };
+
+const getSwipeSide = (dx: CssPixels): "left" | "right" | null =>
+  dx === 0 ? null : dx > 0 ? "left" : "right";

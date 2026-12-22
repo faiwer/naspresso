@@ -1,9 +1,10 @@
 import type { FrameSide } from "../frameEnabled";
+import { asCssPixels, type CssPixels } from "../pixels";
 import { type SideDownloaded } from "./gesture";
 
 export type Motion = {
-  /** Track offset in pixels. Positive follows a finger moving toward the previous image. */
-  translateX: number;
+  /** Track offset; positive follows a finger moving toward the previous image. */
+  translateX: CssPixels;
   /** The release animation is running, so new touches are ignored. */
   settling: boolean;
   /** Neighbor sliding into the center, so it loads immediately. */
@@ -15,7 +16,7 @@ export type Motion = {
 };
 
 export const initialMotion: Motion = {
-  translateX: 0,
+  translateX: asCssPixels(0),
   settling: false,
   promoted: null,
   delta: 0,

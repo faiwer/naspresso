@@ -1,7 +1,7 @@
 import { RingBuffer } from "../../core/helpers/RingBuffer";
+import { asCssPixelsPerMs, type CssPixelsPerMs } from "./pixels";
 
-/** Screen pixels per millisecond. */
-export type Velocity = { x: number; y: number };
+export type Velocity = { x: CssPixelsPerMs; y: CssPixelsPerMs };
 
 export type VelocityTracker = {
   record: (event: PointerEvent, timeStamp?: number) => void;
@@ -31,19 +31,24 @@ export const trackVelocity = (
     }
 
     if (!first || event.timeStamp <= first.time) {
-      return { x: 0, y: 0 };
+      return asVelocity(0, 0);
     }
 
     const dt = event.timeStamp - first.time;
 
-    return {
-      x: (event.clientX - first.x) / dt,
-      y: (event.clientY - first.y) / dt,
-    };
+    return asVelocity(
+      (event.clientX - first.x) / dt,
+      (event.clientY - first.y) / dt,
+    );
   };
 
   return { record, release };
 };
+
+export const asVelocity = (x: number, y: number): Velocity => ({
+  x: asCssPixelsPerMs(x),
+  y: asCssPixelsPerMs(y),
+});
 
 type Sample = { x: number; y: number; time: number };
 

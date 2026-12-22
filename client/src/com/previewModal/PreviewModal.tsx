@@ -9,7 +9,9 @@ import type { PreviewSession } from "./context";
 import { PreviewControls } from "./controls/PreviewControls";
 import { UpgradeIndicator } from "./controls/UpgradeIndicator";
 import type { PreviewSource } from "./pickPreviewSource";
+import { asCssPixelSize, type CssPixelSize } from "./pixels";
 import { PreviewStrip } from "./PreviewStrip";
+import { asDevicePixelRatio } from "./scales";
 import { usePreviewSwipe } from "./swipe/usePreviewSwipe";
 
 import styles from "./PreviewModal.module.css";
@@ -29,8 +31,10 @@ export const PreviewModal = ({
 }: PreviewModalProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [viewportSize, setViewportSize] = useState<Viewport | null>(null);
-  const pixelRatio = usePixelRatio();
+  const [viewportSize, setViewportSize] = useState<MeasuredViewport | null>(
+    null,
+  );
+  const pixelRatio = asDevicePixelRatio(usePixelRatio());
   const viewport = viewportSize && { ...viewportSize, pixelRatio };
   const [pos, setPos] = useState(session.initialPos);
   const zoomedRef = useRef(false);
@@ -69,7 +73,10 @@ export const PreviewModal = ({
 
     const update = () => {
       const { clientWidth: width, clientHeight: height } = element;
-      const next = width > 0 && height > 0 ? { element, width, height } : null;
+      const next =
+        width > 0 && height > 0
+          ? { element, ...asCssPixelSize({ width, height }) }
+          : null;
       setViewportSize((prev) => updateIfChanged(prev, next));
     };
 
@@ -148,11 +155,7 @@ export const PreviewModal = ({
   );
 };
 
-type Viewport = {
-  element: HTMLDivElement;
-  width: number;
-  height: number;
-};
+type MeasuredViewport = CssPixelSize & { element: HTMLDivElement };
 
 /** How many files before the last one the next request starts. */
 const LOOKAHEAD = 3;

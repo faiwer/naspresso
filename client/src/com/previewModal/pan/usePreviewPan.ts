@@ -1,9 +1,10 @@
+import type { CssPixelSize } from "../pixels";
+import type { FitRelativeScale } from "../scales";
 import { useKeyboardPan } from "./useKeyboardPan";
 import { useMousePan } from "./useMousePan";
 import { usePanGesture } from "./usePanGesture";
 import { useWheelZoom } from "./useWheelZoom";
 import { useZoomFrame } from "./useZoomFrame";
-import { type Size } from "./zoomPan";
 
 type UsePreviewPanArgs = {
   pos: number;
@@ -13,10 +14,10 @@ type UsePreviewPanArgs = {
   /** Drops a swipe that has not passed the drag threshold. False once that swipe owns it. */
   cancelPendingSwipe: () => boolean;
   /** The size of the picture fitted to the viewport without zooming. */
-  fitted: Size;
+  fitted: CssPixelSize;
   /** The relative zoom at one physical screen pixel per original pixel. */
-  actualScale: number;
-  viewport: Size & { element: HTMLElement };
+  actualScale: FitRelativeScale;
+  viewport: CssPixelSize & { element: HTMLElement };
   /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
 };

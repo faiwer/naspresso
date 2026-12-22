@@ -8,6 +8,7 @@ import { fittedSize, type Viewport } from "./fittedSize";
 import { isFrameEnabled, type FrameSide } from "./frameEnabled";
 import { usePreviewPan } from "./pan/usePreviewPan";
 import type { PreviewSource } from "./pickPreviewSource";
+import { asCssPixels, asImagePixelSize, type CssPixels } from "./pixels";
 import { PreviewFrame } from "./PreviewFrame";
 import {
   neighborShift,
@@ -25,7 +26,7 @@ type PreviewStripProps = {
   segments: string[];
   rememberedSources: Map<string, PreviewSource>;
   viewport: Viewport & { element: HTMLElement };
-  translateX: number;
+  translateX: CssPixels;
   swipeReleasing: boolean;
   promoted: FrameSide | null;
   downloaded: SideDownloaded;
@@ -62,7 +63,7 @@ export const PreviewStrip = ({
   const leftFile = files[pos - 1] ?? null;
   const rightFile = files[pos + 1] ?? null;
 
-  const centerImage = nullthrows(centerFile.image);
+  const centerImage = asImagePixelSize(nullthrows(centerFile.image));
   const { size: centerBox, actualScale } = fittedSize(centerImage, viewport);
   const pan = usePreviewPan({
     pos,
@@ -81,7 +82,7 @@ export const PreviewStrip = ({
   const snapDistance = getSnapDistance(viewport.width, centerBox.width);
   const leftShift =
     leftBox == null
-      ? 0
+      ? asCssPixels(0)
       : neighborShift(
           translateX,
           snapDistance,
@@ -91,7 +92,7 @@ export const PreviewStrip = ({
         );
   const rightShift =
     rightBox == null
-      ? 0
+      ? asCssPixels(0)
       : neighborShift(
           translateX,
           snapDistance,
@@ -211,4 +212,4 @@ export const PreviewStrip = ({
 };
 
 const fittedBox = (file: StorageFile, viewport: Viewport) =>
-  fittedSize(nullthrows(file.image), viewport).size;
+  fittedSize(asImagePixelSize(nullthrows(file.image)), viewport).size;

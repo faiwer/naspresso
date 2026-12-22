@@ -1,3 +1,4 @@
+import { asCssPixels, type CssPixels, type CssPixelsPerMs } from "../pixels";
 import { trackVelocity, type VelocityTracker } from "../velocity";
 import { DRAG_THRESHOLD_PX } from "./gesture";
 
@@ -5,7 +6,7 @@ export type Drag = {
   /** Touch this drag follows. Other pointers are ignored. */
   pointerId: number;
   /** `clientX` where the finger went down. Travel is measured from here. */
-  startX: number;
+  startX: CssPixels;
   velocity: VelocityTracker;
   /** The finger has moved at least {@link DRAG_THRESHOLD_PX}, so this is a drag. */
   pastThreshold: boolean;
@@ -14,7 +15,7 @@ export type Drag = {
 export const startDrag = (event: PointerEvent): Drag => {
   return {
     pointerId: event.pointerId,
-    startX: event.clientX,
+    startX: asCssPixels(event.clientX),
     velocity: trackVelocity(event),
     pastThreshold: false,
   };
@@ -24,8 +25,8 @@ export const startDrag = (event: PointerEvent): Drag => {
 export const sampleDrag = (
   drag: Drag,
   event: PointerEvent,
-): { drag: Drag; dx: number } => {
-  const dx = event.clientX - drag.startX;
+): { drag: Drag; dx: CssPixels } => {
+  const dx = asCssPixels(event.clientX - drag.startX);
   drag.velocity.record(event);
   return {
     dx,
@@ -40,9 +41,9 @@ export const sampleDrag = (
 export const sampleRelease = (
   drag: Drag,
   event: PointerEvent,
-): { dx: number; velocityX: number } => {
+): { dx: CssPixels; velocityXPerMs: CssPixelsPerMs } => {
   return {
-    dx: event.clientX - drag.startX,
-    velocityX: drag.velocity.release(event).x,
+    dx: asCssPixels(event.clientX - drag.startX),
+    velocityXPerMs: drag.velocity.release(event).x,
   };
 };

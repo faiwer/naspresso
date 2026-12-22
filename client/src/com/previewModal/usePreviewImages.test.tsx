@@ -3,6 +3,7 @@ import { act } from "react/testing";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { PreviewSource } from "./pickPreviewSource";
+import { asImagePixels } from "./pixels";
 import { usePreviewImages } from "./usePreviewImages";
 
 describe("usePreviewImages", () => {
@@ -205,5 +206,5 @@ const read = (host: HTMLElement, key: keyof View): PreviewSource | null => {
 
 const source = (edge: number): PreviewSource => ({
   url: `/preview/${edge}`,
-  edge,
+  edge: asImagePixels(edge),
 });

@@ -1,6 +1,8 @@
 import { useRef } from "react";
 
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
+import type { CssPixelSize } from "../pixels";
+import type { FitRelativeScale } from "../scales";
 import { type Velocity } from "../velocity";
 import {
   gestureAfterLift,
@@ -10,7 +12,7 @@ import {
 } from "./oneFingerPan";
 import { calcPinchBy, startPinchGesture, type PinchDrag } from "./pinch";
 import { useTouchPointers } from "./useTouchPointers";
-import { type Size, type ZoomPan } from "./zoomPan";
+import { type ZoomPan } from "./zoomPan";
 
 type UsePanGestureArgs = {
   pos: number;
@@ -27,9 +29,9 @@ type UsePanGestureArgs = {
   stopInertia: () => void;
   /** True while the zoom-pan spring is running, so a new touch would jump. */
   zoomPanReleasing: boolean;
-  maxScale: number;
-  fitted: Size;
-  viewport: Size & { element: HTMLElement };
+  maxScale: FitRelativeScale;
+  fitted: CssPixelSize;
+  viewport: CssPixelSize & { element: HTMLElement };
 };
 
 type Gesture = PanDrag | PinchDrag;

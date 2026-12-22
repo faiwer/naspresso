@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { StorageFile } from "../../api/storage.io";
 import { pickPreviewSource } from "./pickPreviewSource";
+import { asCssPixelSize } from "./pixels";
+import { asDevicePixelRatio, asFitRelativeScale } from "./scales";
 
 describe("pickPreviewSource", () => {
   it("uses the fitted long edge and the one-sided 15% threshold", () => {
@@ -70,10 +72,9 @@ const file: StorageFile = {
 
 const pick = (width: number, pixelRatio = 1, zoom = 1, source = file) =>
   pickPreviewSource({
-    width,
-    height: width / 2,
-    pixelRatio,
-    zoom,
+    ...asCssPixelSize({ width, height: width / 2 }),
+    pixelRatio: asDevicePixelRatio(pixelRatio),
+    zoom: asFitRelativeScale(zoom),
     file: source,
     segments: [],
   });

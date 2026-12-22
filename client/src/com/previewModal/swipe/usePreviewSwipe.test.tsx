@@ -4,7 +4,9 @@ import { describe, expect, it, onTestFinished } from "vitest";
 
 import type { StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
+import { asCssPixelSize } from "../pixels";
 import { rubberBand } from "../rubberBand";
+import { asDevicePixelRatio } from "../scales";
 import { usePreviewSwipe } from "./usePreviewSwipe";
 
 describe("usePreviewSwipe", () => {
@@ -140,7 +142,10 @@ const mount = async (initialPos = 1) => {
     host.remove();
   });
 
-  const viewport = { width: 400, height: 400, pixelRatio: 1 };
+  const viewport = {
+    ...asCssPixelSize({ width: 400, height: 400 }),
+    pixelRatio: asDevicePixelRatio(1),
+  };
   const files: StorageFile[] = ["a.jpg", "b.jpg", "c.jpg"].map((name) => ({
     kind: "file",
     name,

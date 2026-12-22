@@ -3,11 +3,12 @@ import { type CSSProperties, type RefObject } from "react";
 import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
+import type { CssPixels } from "./pixels";
 import { SETTLE_MS } from "./swipe/gesture";
 
 type NeighborMotion = {
   side: "left" | "right";
-  shift: number;
+  shift: CssPixels;
   swipeReleasing: boolean;
 };
 
@@ -72,7 +73,7 @@ const centerFrameStyle = (
  */
 const neighborStyle = (
   side: "left" | "right",
-  shift: number,
+  shift: CssPixels,
   releasing: boolean,
 ): CSSProperties => {
   if (shift === 0 && !releasing) return {};

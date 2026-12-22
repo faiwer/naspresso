@@ -5,7 +5,13 @@ import type { StorageFile } from "../../api/storage.io";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import type { FrameSide } from "./frameEnabled";
 import { pickPreviewSource, type PreviewSource } from "./pickPreviewSource";
+import type { CssPixels } from "./pixels";
 import { PreviewImage } from "./PreviewImage";
+import {
+  FIT_SCALE,
+  type DevicePixelRatio,
+  type FitRelativeScale,
+} from "./scales";
 import { usePreviewImages } from "./usePreviewImages";
 
 import styles from "./PreviewFrame.module.css";
@@ -14,12 +20,12 @@ type PreviewFrameProps = {
   file: StorageFile;
   segments: string[];
   rememberedSources: Map<string, PreviewSource>;
-  pixelRatio: number;
-  zoom?: number;
+  pixelRatio: DevicePixelRatio;
+  zoom?: FitRelativeScale;
   enabled: boolean;
   side: FrameSide;
-  width: number;
-  height: number;
+  width: CssPixels;
+  height: CssPixels;
   /** Reports that the current slot has a paintable image. */
   onLoad?: () => void;
   /** Reports whether a larger image is loading to replace the shown one. */
@@ -41,7 +47,7 @@ export const PreviewFrame = ({
   segments,
   rememberedSources,
   pixelRatio,
-  zoom = 1,
+  zoom = FIT_SCALE,
   enabled,
   side,
   width,

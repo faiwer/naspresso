@@ -1,13 +1,15 @@
+import { asCssPixels, type CssPixels } from "../pixels";
+import type { FitRelativeScale } from "../scales";
 import { DRAG_THRESHOLD_PX } from "../swipe/gesture";
 import { trackVelocity, type VelocityTracker } from "../velocity";
-import { type Pan, type ZoomPan } from "./zoomPan";
+import { asPan, type Pan, type ZoomPan } from "./zoomPan";
 
 export type PanDrag = {
   kind: "pan";
   pointerId: number;
   origin: Pan;
-  x: number;
-  y: number;
+  x: CssPixels;
+  y: CssPixels;
   /** True once the drag threshold is reached or when continuing a pinch as a pan. */
   live: boolean;
   /** True once the picture has actually been panned with one finger.
@@ -26,8 +28,8 @@ export const startPanGesture = (
   kind: "pan",
   pointerId: event.pointerId,
   origin: pan,
-  x: event.clientX,
-  y: event.clientY,
+  x: asCssPixels(event.clientX),
+  y: asCssPixels(event.clientY),
   live,
   moved: false,
   velocity: trackVelocity(event, time),
@@ -37,7 +39,7 @@ export const startPanGesture = (
 export const calcPanBy = (
   drag: PanDrag,
   event: PointerEvent,
-  scale: number,
+  scale: FitRelativeScale,
 ): ZoomPan | null => {
   const dx = event.clientX - drag.x;
   const dy = event.clientY - drag.y;
@@ -49,10 +51,7 @@ export const calcPanBy = (
     // May still exceed maxScale if a pinch continued as a pan.
     scale,
     // Raw pan state. Unrubberized and unclamped. Initial pan + finger's displacement.
-    pan: {
-      x: drag.origin.x + dx,
-      y: drag.origin.y + dy,
-    },
+    pan: asPan(drag.origin.x + dx, drag.origin.y + dy),
   };
 };
 

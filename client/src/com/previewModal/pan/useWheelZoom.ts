@@ -1,13 +1,15 @@
 import { useRef, useStableCallback } from "react";
 
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
-import { zoomAt, type Size, type ZoomPan } from "./zoomPan";
+import type { CssPixelSize } from "../pixels";
+import { asFitRelativeScale, type FitRelativeScale } from "../scales";
+import { asPan, zoomAt, type ZoomPan } from "./zoomPan";
 
 type WheelZoomArgs = {
   pos: number;
-  viewport: Size & { element: HTMLElement };
-  fitted: Size;
-  maxScale: number;
+  viewport: CssPixelSize & { element: HTMLElement };
+  fitted: CssPixelSize;
+  maxScale: FitRelativeScale;
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
   tryBeginDesktopInput: () => boolean;
@@ -22,10 +24,10 @@ export const useWheelZoom = ({
   setZoomPan,
   tryBeginDesktopInput,
 }: WheelZoomArgs) => {
-  const gestureScale = useRef<number | null>(null);
+  const gestureStartScale = useRef<FitRelativeScale | null>(null);
 
-  const applyZoom = (event: MouseEvent, scale: number) => {
-    const focal = { x: event.clientX, y: event.clientY };
+  const applyZoom = (event: MouseEvent, scale: FitRelativeScale) => {
+    const focal = asPan(event.clientX, event.clientY);
     setZoomPan(
       zoomAt(zoomPanRef.current, scale, focal, maxScale, fitted, viewport),
     );
@@ -33,7 +35,7 @@ export const useWheelZoom = ({
 
   const onWheel = useStableCallback((event: WheelEvent) => {
     event.preventDefault();
-    if (gestureScale.current != null) return;
+    if (gestureStartScale.current != null) return;
 
     const unit =
       event.deltaMode === WheelEvent.DOM_DELTA_PAGE
@@ -48,29 +50,34 @@ export const useWheelZoom = ({
     const sensitivity = event.ctrlKey ? PINCH_SPEED : WHEEL_SPEED;
     applyZoom(
       event,
-      zoomPanRef.current.scale * Math.exp(-pixels * sensitivity),
+      asFitRelativeScale(
+        zoomPanRef.current.scale * Math.exp(-pixels * sensitivity),
+      ),
     );
   });
 
   const onGesture = useStableCallback((event: Event) => {
     event.preventDefault();
     if (event.type === "gestureend") {
-      gestureScale.current = null;
+      gestureStartScale.current = null;
       return;
     }
 
     if (event.type === "gesturestart") {
-      gestureScale.current = tryBeginDesktopInput()
+      gestureStartScale.current = tryBeginDesktopInput()
         ? zoomPanRef.current.scale
         : null;
       return;
     }
 
-    if (gestureScale.current == null || !tryBeginDesktopInput()) return;
+    if (gestureStartScale.current == null || !tryBeginDesktopInput()) return;
 
     // WebKit reports cumulative scale relative to gesturestart.
     const gesture = event as MouseEvent & { scale: number };
-    applyZoom(gesture, gestureScale.current * gesture.scale);
+    applyZoom(
+      gesture,
+      asFitRelativeScale(gestureStartScale.current * gesture.scale),
+    );
   });
 
   useAsyncEffect(
@@ -81,14 +88,14 @@ export const useWheelZoom = ({
         viewport.element.addEventListener(type, onGesture, options);
       }
       return () => {
-        gestureScale.current = null;
+        gestureStartScale.current = null;
       };
     },
     [viewport.element, pos],
   );
 
   return function isPinching() {
-    return gestureScale.current != null;
+    return gestureStartScale.current != null;
   };
 };
 

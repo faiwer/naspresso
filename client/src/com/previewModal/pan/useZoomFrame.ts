@@ -2,23 +2,29 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { isDeepEqual } from "../../../core/helpers/object";
+import type { CssPixelSize } from "../pixels";
+import {
+  asFitRelativeScale,
+  FIT_SCALE,
+  type FitRelativeScale,
+} from "../scales";
 import { type Velocity } from "../velocity";
 import { startInertia } from "./inertia";
 import {
+  asPan,
   getPanLimit,
   getCenterFrameTransform,
   clampZoomPan,
   clampScale,
   rubberZoomPan,
-  type Size,
   type ZoomPan,
 } from "./zoomPan";
 
 type UseZoomFrameArgs = {
   pos: number;
-  fitted: Size;
-  actualScale: number;
-  viewport: Size;
+  fitted: CssPixelSize;
+  actualScale: FitRelativeScale;
+  viewport: CssPixelSize;
   /** Blocks swipe while scale differs from 1 or the spring is running. */
   isZoomedRef: { current: boolean };
 };
@@ -51,7 +57,7 @@ export const useZoomFrame = ({
   const [releasing, setReleasing] = useState(false);
   const releasingRef = useRef(false);
 
-  const maxScale = 2 * actualScale;
+  const maxScale = asFitRelativeScale(2 * actualScale);
   const shown = rubberZoomPan(zoomPan, maxScale, fitted, viewport);
 
   useLayoutEffect(
@@ -158,7 +164,7 @@ export const useZoomFrame = ({
         : // The first render after navigation. The picture just appeared, so
           // the user has not zoomed or panned it. The state still holds the
           // previous picture's zoom, because the reset effect has not run yet.
-          1,
+          FIT_SCALE,
     zoomed: shown.scale > 1,
     transform: getCenterFrameTransform(shown, releasing),
     releasing,
@@ -171,4 +177,4 @@ export const useZoomFrame = ({
   };
 };
 
-const REST: ZoomPan = { scale: 1, pan: { x: 0, y: 0 } };
+const REST: ZoomPan = { scale: FIT_SCALE, pan: asPan(0, 0) };

@@ -3,14 +3,21 @@ import { getEntryFileUrl, getOriginalEntryName } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { joinPath } from "../../core/helpers/path";
+import {
+  asDevicePixels,
+  asImagePixels,
+  type CssPixels,
+  type ImagePixels,
+} from "./pixels";
+import type { DevicePixelRatio, FitRelativeScale } from "./scales";
 
 type PickPreviewSourceArgs = {
   segments: string[];
   file: StorageFile;
-  width: number;
-  height: number;
-  pixelRatio: number;
-  zoom: number;
+  width: CssPixels;
+  height: CssPixels;
+  pixelRatio: DevicePixelRatio;
+  zoom: FitRelativeScale;
 };
 
 export const pickPreviewSource = ({
@@ -22,10 +29,12 @@ export const pickPreviewSource = ({
   zoom,
 }: PickPreviewSourceArgs): PreviewSource => {
   const image = nullthrows(file.image);
-  const longest = Math.max(image.width, image.height);
-  const target = Math.max(width, height) * pixelRatio * zoom;
+  const longest = asImagePixels(Math.max(image.width, image.height));
+  const targetDeviceEdge = asDevicePixels(
+    Math.max(width, height) * pixelRatio * zoom,
+  );
   // Allow for rounding when converting the fitted CSS size to physical pixels.
-  const needsOriginal = target >= longest * (1 - 4 * Number.EPSILON);
+  const needsOriginal = targetDeviceEdge >= longest * (1 - 4 * Number.EPSILON);
 
   if (!image.animated && !needsOriginal) {
     for (const size of MODAL_SIZES) {
@@ -36,9 +45,9 @@ export const pickPreviewSource = ({
 
       // Allow to upscale up to 15% of the original size. A tradeoff between
       // quality and performance.
-      if (target <= size * UPSCALE_ALLOWANCE) {
+      if (targetDeviceEdge <= size * UPSCALE_ALLOWANCE) {
         const path = joinPath([...segments, getOriginalEntryName(file)]);
-        return { url: getPreviewUrl(path, size), edge: size };
+        return { url: getPreviewUrl(path, size), edge: asImagePixels(size) };
       }
     }
   }
@@ -52,8 +61,8 @@ export const pickPreviewSource = ({
 
 export type PreviewSource = {
   url: string;
-  /* The longest side of the image */
-  edge: number;
+  /** The longest side of this source image. */
+  edge: ImagePixels;
 };
 
 /** The sizes BE can make a preview for. The number is the longest side of the

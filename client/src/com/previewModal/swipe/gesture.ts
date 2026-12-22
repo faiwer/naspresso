@@ -1,7 +1,8 @@
+import { asCssPixels, type CssPixels, type CssPixelsPerMs } from "../pixels";
 import { rubberBand } from "../rubberBand";
 
-/** Finger travel that counts as a drag rather than a tap, in pixels. */
-export const DRAG_THRESHOLD_PX = 8;
+/** Finger travel that counts as a drag rather than a tap. */
+export const DRAG_THRESHOLD_PX = asCssPixels(8);
 
 /** A slow finger commits after this fraction of the way to the neighbor. */
 export const SNAP_FRACTION = 0.1;
@@ -17,9 +18,9 @@ export const SETTLE_MS = 250;
  * The neighbor is shifted so this same distance leaves it centered.
  */
 export const getSnapDistance = (
-  viewportWidth: number,
-  currentWidth: number,
-): number => (viewportWidth + currentWidth) / 2;
+  viewportWidth: CssPixels,
+  currentWidth: CssPixels,
+): CssPixels => asCssPixels((viewportWidth + currentWidth) / 2);
 
 /**
  * Extra x offset that centers a neighbor whose width differs from the current
@@ -30,14 +31,14 @@ export const getSnapDistance = (
  * has a different width, it needs an additional offset to finish centered.
  */
 export const neighborShift = (
-  translateX: number,
-  snapDistance: number,
-  currentWidth: number,
-  neighborWidth: number,
+  translateX: CssPixels,
+  snapDistance: CssPixels,
+  currentWidth: CssPixels,
+  neighborWidth: CssPixels,
   side: "left" | "right",
-): number => {
+): CssPixels => {
   if (snapDistance <= 0) {
-    return 0; // No drag or settle animation.
+    return asCssPixels(0); // No drag or settle animation.
   }
 
   const progress =
@@ -45,10 +46,10 @@ export const neighborShift = (
       ? Math.max(0, -translateX / snapDistance)
       : Math.max(0, translateX / snapDistance);
   if (progress === 0) {
-    return 0;
+    return asCssPixels(0);
   }
   const outward = ((currentWidth - neighborWidth) / 2) * progress;
-  return side === "right" ? outward : -outward;
+  return asCssPixels(side === "right" ? outward : -outward);
 };
 
 /**
@@ -56,20 +57,20 @@ export const neighborShift = (
  * picture right.
  */
 export const dragTranslate = (
-  dx: number,
-  viewportWidth: number,
-  currentWidth: number,
+  dx: CssPixels,
+  viewportWidth: CssPixels,
+  currentWidth: CssPixels,
   hasNeighbor: boolean,
-): number => {
+): CssPixels => {
   const sign = Math.sign(dx);
   if (sign === 0) {
-    return 0;
+    return asCssPixels(0);
   }
 
   const distance = Math.abs(dx);
 
   if (!hasNeighbor) {
-    return sign * rubberBand(distance, viewportWidth);
+    return asCssPixels(sign * rubberBand(distance, viewportWidth));
   }
 
   const snap = getSnapDistance(viewportWidth, currentWidth);
@@ -79,7 +80,9 @@ export const dragTranslate = (
   }
 
   // Rubber-band the rest.
-  return sign * (snap + rubberBand(distance - snap, viewportWidth));
+  return asCssPixels(
+    sign * (snap + rubberBand(distance - snap, viewportWidth)),
+  );
 };
 
 /**
@@ -87,9 +90,9 @@ export const dragTranslate = (
  * slides back. `snapDistance` is null when that side has no image.
  */
 export const getCommitDelta = (
-  dx: number,
-  velocityX: number,
-  snapDistance: number | null,
+  dx: CssPixels,
+  velocityXPerMs: CssPixelsPerMs,
+  snapDistance: CssPixels | null,
 ): -1 | 0 | 1 => {
   if (
     // No neighbour
@@ -102,8 +105,8 @@ export const getCommitDelta = (
 
   const sign = Math.sign(dx);
   const velocityAbs =
-    Math.sign(velocityX) === sign
-      ? Math.abs(velocityX)
+    Math.sign(velocityXPerMs) === sign
+      ? Math.abs(velocityXPerMs)
       : // Ignore velocity that points back toward the starting position.
         0;
   const score = Math.abs(dx) + velocityAbs * FLICK_MS;
@@ -119,7 +122,9 @@ export const getCommitDelta = (
  * Track offset that carries the current image fully off screen toward `delta`.
  * Positive `delta` is the next image, so the track moves left.
  */
-export const commitTranslate = (delta: -1 | 1, snapDistance: number): number =>
-  delta > 0 ? -snapDistance : snapDistance;
+export const commitTranslate = (
+  delta: -1 | 1,
+  snapDistance: CssPixels,
+): CssPixels => (delta > 0 ? asCssPixels(-snapDistance) : snapDistance);
 
 export type SideDownloaded = { left: boolean; center: boolean; right: boolean };

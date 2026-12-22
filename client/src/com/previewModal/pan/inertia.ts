@@ -1,5 +1,5 @@
 import { type Velocity } from "../velocity";
-import { clampPan, type Pan } from "./zoomPan";
+import { asPan, clampPan, type Pan } from "./zoomPan";
 
 export const startInertia = (origin: Pan, velocity: Velocity, limit: Pan) => {
   const speed = Math.hypot(velocity.x, velocity.y);
@@ -16,10 +16,7 @@ export const startInertia = (origin: Pan, velocity: Velocity, limit: Pan) => {
     // Integrate from release so dropped frames don't change the trajectory.
     const travel = DECAY_MS * (1 - decay);
     const pan = clampPan(
-      {
-        x: origin.x + vx * travel,
-        y: origin.y + vy * travel,
-      },
+      asPan(origin.x + vx * travel, origin.y + vy * travel),
       limit,
     );
     const remainingX = pan.x * Math.sign(vx) >= limit.x ? 0 : vx;

@@ -41,9 +41,12 @@ export const usePreviewSwipe = (
   const navigate = useStableCallback((delta: -1 | 1) => {
     if (motion.settling || viewport == null) return;
 
-    // Positive dx moves toward the previous image.
-    const dx = delta > 0 ? -1 : 1;
-    const neighbor = neighborAt(files, pos, dx, viewport);
+    const neighbor = neighborAt(
+      files,
+      pos,
+      delta > 0 ? "right" : "left",
+      viewport,
+    );
     // The 1st or the last image has no neighbor at the given direction.
     if (neighbor == null) return;
 

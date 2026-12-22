@@ -1,26 +1,22 @@
 import type { StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { fittedSize, type Viewport } from "../fittedSize";
-import type { FrameSide } from "../frameEnabled";
+import { asImagePixelSize, type CssPixels } from "../pixels";
 
 /** Fitted width of a preview image. Every file in the session has one. */
-export const frameWidth = (file: StorageFile, viewport: Viewport): number =>
-  fittedSize(nullthrows(file.image), viewport).size.width;
+export const frameWidth = (file: StorageFile, viewport: Viewport): CssPixels =>
+  fittedSize(asImagePixelSize(nullthrows(file.image)), viewport).size.width;
 
 /** The neighbor a horizontal drag moves toward, when that image exists. */
 export const neighborAt = (
   files: StorageFile[],
   pos: number,
-  dx: number,
+  side: "left" | "right" | null,
   viewport: Viewport,
-): { side: FrameSide; width: number } | null => {
-  if (dx === 0) {
-    // No dx = no direction = no neighbor.
-    return null;
-  }
+): { side: "left" | "right"; width: CssPixels } | null => {
+  if (side == null) return null;
 
-  const side = dx > 0 ? "left" : "right";
-  const file = files[dx > 0 ? pos - 1 : pos + 1] ?? null;
+  const file = files[side === "left" ? pos - 1 : pos + 1] ?? null;
   if (file == null) {
     return null;
   }

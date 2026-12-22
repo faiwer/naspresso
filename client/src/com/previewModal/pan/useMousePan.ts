@@ -2,12 +2,13 @@ import { useRef, useState } from "react";
 
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
-import { clampPan, getPanLimit, type Size, type ZoomPan } from "./zoomPan";
+import { asCssPixels, type CssPixels, type CssPixelSize } from "../pixels";
+import { asPan, clampPan, getPanLimit, type ZoomPan } from "./zoomPan";
 
 type MousePanArgs = {
   pos: number;
-  fitted: Size;
-  viewport: Size;
+  fitted: CssPixelSize;
+  viewport: CssPixelSize;
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
   /** Cancels a pending swipe and stops inertia. Returns false if an
@@ -60,8 +61,8 @@ export const useMousePan = ({
 
     drag.current = {
       pointerId,
-      x: clientX,
-      y: clientY,
+      x: asCssPixels(clientX),
+      y: asCssPixels(clientY),
       release: () => {
         frame.removeEventListener("lostpointercapture", onPointerUp);
         if (frame.hasPointerCapture(pointerId)) {
@@ -83,8 +84,8 @@ export const useMousePan = ({
     // Discard overshoot even at 1× so reversing or zooming never causes a jump.
     const dx = event.clientX - active.x;
     const dy = event.clientY - active.y;
-    active.x = event.clientX;
-    active.y = event.clientY;
+    active.x = asCssPixels(event.clientX);
+    active.y = asCssPixels(event.clientY);
 
     const { scale, pan } = zoomPanRef.current;
     if (scale <= 1) return;
@@ -92,7 +93,7 @@ export const useMousePan = ({
     const limit = getPanLimit(fitted, viewport, scale);
     setZoomPan({
       scale,
-      pan: clampPan({ x: pan.x + dx, y: pan.y + dy }, limit),
+      pan: clampPan(asPan(pan.x + dx, pan.y + dy), limit),
     });
   };
 
@@ -107,8 +108,8 @@ export const useMousePan = ({
 
 type Drag = {
   pointerId: number;
-  x: number;
-  y: number;
+  x: CssPixels;
+  y: CssPixels;
   release: () => void;
 };
 

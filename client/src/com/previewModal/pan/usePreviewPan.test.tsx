@@ -5,7 +5,9 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { fittedSize } from "../fittedSize";
+import { asCssPixelSize, asImagePixelSize } from "../pixels";
 import { rubberBand } from "../rubberBand";
+import { asDevicePixelRatio } from "../scales";
 import { usePreviewSwipe } from "../swipe/usePreviewSwipe";
 import { usePreviewPan } from "./usePreviewPan";
 
@@ -715,7 +717,7 @@ const mount = async (pixelRatio = 1) => {
   });
 
   const isZoomedRef = { current: false };
-  const natural = { width: 800, height: 800 };
+  const natural = asImagePixelSize({ width: 800, height: 800 });
   const files: StorageFile[] = ["a.jpg", "b.jpg"].map((name) => ({
     kind: "file",
     name,
@@ -737,7 +739,11 @@ const mount = async (pixelRatio = 1) => {
 
   const Probe = () => {
     const [{ pos, width, height }, setProps] = useState(initial);
-    const viewport = { width, height, pixelRatio, element: host };
+    const viewport = {
+      ...asCssPixelSize({ width, height }),
+      pixelRatio: asDevicePixelRatio(pixelRatio),
+      element: host,
+    };
     const { size, actualScale } = fittedSize(natural, viewport);
     const swipe = usePreviewSwipe(
       files,

@@ -2,18 +2,19 @@ import { useStableCallback } from "react";
 
 import { formatKeyChord } from "../../../core/helpers/keyboard";
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
+import type { CssPixelSize } from "../pixels";
 import {
+  asPan,
   clampPan,
   getPanLimit,
   type Pan,
-  type Size,
   type ZoomPan,
 } from "./zoomPan";
 
 type KeyboardPanArgs = {
   pos: number;
-  viewport: Size & { element: HTMLElement };
-  fitted: Size;
+  viewport: CssPixelSize & { element: HTMLElement };
+  fitted: CssPixelSize;
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
   tryBeginDesktopInput: () => boolean;
@@ -38,7 +39,7 @@ export const useKeyboardPan = ({
     const limit = getPanLimit(fitted, viewport, scale);
     setZoomPan({
       scale,
-      pan: clampPan({ x: pan.x + shift.x, y: pan.y + shift.y }, limit),
+      pan: clampPan(asPan(pan.x + shift.x, pan.y + shift.y), limit),
     });
   });
 
@@ -61,7 +62,7 @@ export const useKeyboardPan = ({
           shift.x += SHIFTS[key].x;
           shift.y += SHIFTS[key].y;
         }
-        step(shift);
+        step(asPan(shift.x, shift.y));
       };
 
       const onKeyDown = (event: KeyboardEvent) => {
@@ -116,10 +117,10 @@ const PAN_INTERVAL = 16;
 
 /** An arrow looks toward that side, so the picture moves the opposite way. */
 const SHIFTS: Record<ArrowKey, Pan> = {
-  ArrowLeft: { x: PAN_STEP, y: 0 },
-  ArrowRight: { x: -PAN_STEP, y: 0 },
-  ArrowUp: { x: 0, y: PAN_STEP },
-  ArrowDown: { x: 0, y: -PAN_STEP },
+  ArrowLeft: asPan(PAN_STEP, 0),
+  ArrowRight: asPan(-PAN_STEP, 0),
+  ArrowUp: asPan(0, PAN_STEP),
+  ArrowDown: asPan(0, -PAN_STEP),
 };
 
 const isArrowKey = (key: string): key is ArrowKey => Object.hasOwn(SHIFTS, key);
