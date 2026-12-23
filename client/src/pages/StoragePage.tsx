@@ -1,15 +1,12 @@
-import { Breadcrumb } from "antd";
 import { useState } from "react";
 import { useLocation } from "react-router";
 
 import { isWithinEncryptedFolder } from "../api/storage";
 import { Frame } from "../com/layout/Frame";
-import { Gap } from "../com/layout/Gap";
 import { PageTitle } from "../com/layout/PageTitle";
 import { EncryptionPanel } from "../com/storage/encryption/EncryptionPanel";
-import { makeSegmentBreadcrumbs } from "../com/storage/SegmentBreadcrumb";
+import { StorageHeader } from "../com/storage/StorageHeader";
 import { StorageListing } from "../com/storage/StorageListing";
-import { StorageModeSwitch } from "../com/storage/StorageModeSwitch";
 import { useStorageFeed } from "../com/storage/useStorageFeed";
 import {
   STORAGE_VIEW_MODE_KEY,
@@ -48,13 +45,12 @@ export const StoragePage = () => {
     <Frame
       scrollContainerRef={setScrollContainer}
       header={
-        <>
-          <Breadcrumb
-            items={makeSegmentBreadcrumbs(segments, feed.encryption)}
-          />
-          <Gap />
-          <StorageModeSwitch value={mode} onChange={setMode} />
-        </>
+        <StorageHeader
+          segments={segments}
+          encryption={feed.encryption}
+          mode={mode}
+          onModeChange={setMode}
+        />
       }
     >
       <PageTitle title={segments.at(-1) ?? "Storage"} />
