@@ -12,6 +12,8 @@ pub const EXIF_ID: &[u8] = b"Exif\0\0";
 pub const XMP_ID: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
 /// Opens an ISO 21496-1 gain-map APP2 segment.
 pub const ISO_GAIN_MAP_ID: &[u8] = b"urn:iso:std:iso:ts:21496:-1\0";
+/// Opens an MPF APP2 segment, the index of a second image.
+pub const MPF_ID: &[u8] = b"MPF\0";
 
 /// Markers without a length or body.
 pub fn is_standalone(marker: u8) -> bool {

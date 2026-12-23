@@ -29,4 +29,7 @@ pub enum Hdr {
     Pq = 3,
     /// The hybrid log-gamma transfer function.
     Hlg = 4,
+    /// Metadata declares HDR, but the file holds none. A JPEG whose XMP names
+    /// a gain map while no MPF index or ISO 21496-1 block carries one.
+    Fake = 5,
 }

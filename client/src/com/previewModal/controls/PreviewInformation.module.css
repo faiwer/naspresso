@@ -25,6 +25,28 @@
   overflow-wrap: anywhere;
 }
 
+.range {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.hint {
+  display: grid;
+  padding: 0;
+  place-items: center;
+  font-size: 0.75rem;
+  color: inherit;
+  cursor: help;
+  background: transparent;
+  border: none;
+  opacity: 0.75;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
 .filename {
   overflow: hidden;
   text-overflow: ellipsis;

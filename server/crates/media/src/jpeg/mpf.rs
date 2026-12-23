@@ -3,10 +3,8 @@
 
 use std::ops::Range;
 
-use super::markers::{APP1, APP2, EOI, ISO_GAIN_MAP_ID, SOI, SOS, XMP_ID, is_standalone};
+use super::markers::{APP1, APP2, EOI, ISO_GAIN_MAP_ID, MPF_ID, SOI, SOS, XMP_ID, is_standalone};
 use crate::gain_map::GainMapMetadata;
-
-const MPF_ID: &[u8] = b"MPF\0";
 /// The MPF tag listing the images, 16 bytes each.
 const MP_ENTRY_TAG: u16 = 0xB002;
 const MP_ENTRY_LEN: usize = 16;

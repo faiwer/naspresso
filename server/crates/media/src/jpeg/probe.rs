@@ -4,7 +4,9 @@
 
 use std::io::{self, BufReader, Read, Seek};
 
-use super::markers::{APP1, APP2, EOI, EXIF_ID, ISO_GAIN_MAP_ID, SOI, SOS, XMP_ID, is_standalone};
+use super::markers::{
+    APP1, APP2, EOI, EXIF_ID, ISO_GAIN_MAP_ID, MPF_ID, SOI, SOS, XMP_ID, is_standalone,
+};
 use crate::{
     bytes::{contains_any, invalid_data, read_array, read_u8, read_u16, skip},
     exif::{read_orientation, upright},
@@ -21,6 +23,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
     }
 
     let mut gain_map = false;
+    let mut present = false;
     let mut orientation = 1;
     loop {
         let marker = next_marker(reader)?;
@@ -47,7 +50,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
                 return Ok(ImageMetadata {
                     width,
                     height,
-                    hdr: if gain_map { Hdr::GainMap } else { Hdr::None },
+                    hdr: hdr(gain_map, present),
                     animated: false,
                 });
             }
@@ -57,8 +60,8 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
                 (None, rest) => skip(reader, rest)?,
             },
             APP2 => {
-                let (id, rest) = read_id(reader, body, &[ISO_GAIN_MAP_ID])?;
-                gain_map |= id.is_some();
+                let (id, rest) = read_id(reader, body, &[ISO_GAIN_MAP_ID, MPF_ID])?;
+                present |= id.is_some();
                 skip(reader, rest)?;
             }
             _ => skip(reader, body)?,
@@ -76,6 +79,16 @@ fn next_marker(reader: &mut impl Read) -> io::Result<u8> {
         if code != 0xFF {
             return Ok(code);
         }
+    }
+}
+
+/// `gain_map` is the XMP declaration; `present` is an MPF index or an ISO
+/// 21496-1 block. A declaration without either points at nothing.
+fn hdr(gain_map: bool, present: bool) -> Hdr {
+    match (gain_map, present) {
+        (true, true) => Hdr::GainMap,
+        (true, false) => Hdr::Fake,
+        (false, _) => Hdr::None,
     }
 }
 
@@ -192,6 +205,7 @@ mod tests {
         let data = jpeg(&[
             exif(),
             xmp(r#"hdrgm:Version="1.0""#),
+            segment(APP2, MPF_ID),
             frame_header(4000, 3000),
         ]);
         let (mut reader, _) = page_reader(data);
@@ -202,6 +216,7 @@ mod tests {
     fn finds_an_apple_gain_map_in_xmp() {
         let data = jpeg(&[
             xmp(r#"HDRGainMap:HDRGainMapVersion="65536""#),
+            segment(APP2, MPF_ID),
             frame_header(8, 8),
         ]);
         let (mut reader, _) = page_reader(data);
@@ -209,9 +224,17 @@ mod tests {
     }
 
     #[test]
+    fn a_declared_gain_map_without_one_is_fake() {
+        let data = jpeg(&[xmp(r#"hdrgm:Version="1.0""#), frame_header(8, 8)]);
+        let (mut reader, _) = page_reader(data);
+        assert_eq!(read(&mut reader).unwrap().hdr, Hdr::Fake);
+    }
+
+    #[test]
     fn finds_an_iso_gain_map_segment() {
         let iso = segment(APP2, &[ISO_GAIN_MAP_ID, &[0, 0, 0, 0]].concat());
-        let (mut reader, _) = page_reader(jpeg(&[iso, frame_header(8, 8)]));
+        let data = jpeg(&[xmp(r#"hdrgm:Version="1.0""#), iso, frame_header(8, 8)]);
+        let (mut reader, _) = page_reader(data);
         assert_eq!(read(&mut reader).unwrap().hdr, Hdr::GainMap);
     }
 

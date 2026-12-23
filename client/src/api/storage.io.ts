@@ -18,7 +18,14 @@ export const StorageDirIo = StorageEntryBaseIo.extend({
  * are HDR transfer functions; `unknown` means headers did not settle it (a JPEG
  * XL that packs a JPEG, or an Apple HEIC whose headroom is in MakerNote).
  */
-export const HdrIo = z.enum(["none", "unknown", "gain_map", "pq", "hlg"]);
+export const HdrIo = z.enum([
+  "none",
+  "unknown",
+  "gain_map",
+  "pq",
+  "hlg",
+  "fake",
+]);
 
 /** From the image's headers. Pixels, upright: the orientation is applied. */
 export const ImageMetadataIo = z.object({

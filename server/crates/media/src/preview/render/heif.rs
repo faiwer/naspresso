@@ -70,7 +70,7 @@ fn heif_pixels(file: &[u8], hdr: Option<Hdr>) -> Result<HeifPixels, PreviewError
                 color: decoded.color,
             })
         }
-        Some(Hdr::None | Hdr::GainMap | Hdr::Unknown) | None => {
+        Some(Hdr::None | Hdr::GainMap | Hdr::Unknown | Hdr::Fake) | None => {
             let decoded = decode_heif(file, false)?;
             Ok(HeifPixels::Sdr {
                 image: decoded.image,

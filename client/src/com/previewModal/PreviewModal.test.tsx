@@ -26,11 +26,29 @@ vi.mock("@ant-design/icons", () => ({
   DownloadOutlined: () => null,
   EllipsisOutlined: () => null,
   InfoCircleOutlined: () => null,
+  QuestionCircleOutlined: () => null,
   LoadingOutlined: () => null,
 }));
 
 vi.mock("antd", () => ({
-  Tooltip: ({ children }: { children: React.ReactNode }) => children,
+  Tooltip: ({
+    children,
+    title,
+    getPopupContainer,
+  }: {
+    children: React.ReactNode;
+    title?: React.ReactNode;
+    getPopupContainer?: (trigger: HTMLElement) => HTMLElement;
+  }) => (
+    <>
+      {children}
+      {title != null &&
+        createPortal(
+          <div role="tooltip">{title}</div>,
+          nullthrows(getPopupContainer)(document.body),
+        )}
+    </>
+  ),
   Dropdown: ({
     children,
     getPopupContainer,
@@ -755,6 +773,45 @@ describe("PreviewModal actions", () => {
     await act(() => close.click());
     expect(panel()).toBeNull();
     expect(modal.picture()).toBe(nextName);
+  });
+
+  it("explains a fake HDR image inside the dialog", async () => {
+    const modal = await mount(false, false, {
+      names: ["a.jpg"],
+      initialPos: 0,
+    });
+    await modal.updateSession(({ files }) => ({
+      files: files.map((file) => ({
+        ...file,
+        image: { width: 800, height: 600, hdr: "fake", animated: false },
+      })),
+    }));
+    const trigger = nullthrows(
+      modal.dialog.querySelector<HTMLButtonElement>(
+        '[aria-label="More actions"]',
+      ),
+    );
+    await act(() => trigger.click());
+    const item = Array.from(
+      modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find((element) => element.textContent === "Information panel");
+    await act(() => nullthrows(item).click());
+
+    const panel = nullthrows(
+      modal.dialog.querySelector('section[aria-label="Image information"]'),
+    );
+    expect(panel.textContent).toContain("SDR (fake HDR)");
+
+    // The note renders inside the dialog, or the top layer would hide it.
+    const hint = nullthrows(
+      panel.querySelector<HTMLButtonElement>(
+        '[aria-label="About this dynamic range"]',
+      ),
+    );
+    const note = nullthrows(modal.dialog.querySelector('[role="tooltip"]'));
+    expect(note.textContent).toContain("metadata declares HDR");
+    expect(panel.contains(note)).toBe(false);
+    expect(hint.getAttribute("aria-label")).toBe("About this dynamic range");
   });
 });
 

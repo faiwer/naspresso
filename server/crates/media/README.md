@@ -21,7 +21,9 @@ Probes read headers and skip bodies, so listing a folder of 50 MB photos reads a
 few KB per file. Most formats have their own walker in `<format>/probe.rs`:
 
 - JPEG: size from the frame header; orientation from EXIF; a gain map from XMP
-  (`hdrgm:Version`, Apple's `HDRGainMapVersion`) or the ISO 21496-1 APP2 block.
+  (`hdrgm:Version`, Apple's `HDRGainMapVersion`) when an MPF index or the ISO
+  21496-1 APP2 block carries it. The XMP without either is `Hdr::Fake`: declared
+  HDR with nothing behind it, previewed as SDR.
 - PNG: IHDR, `cICP` (PQ, HLG), `eXIf`, `acTL`.
 - HEIF (AVIF, HEIC): the `meta` box, read whole. A `tmap` item or Apple's
   `hdrgainmap` auxiliary image means a gain map; an `nclx` with PQ or HLG means
@@ -37,7 +39,7 @@ keeps its kind of HDR:
 
 - SDR: 8-bit pixels in the source's color space. An RGB ICC profile is
   embedded as is; gray and CMYK profiles count as sRGB, since decoders hand
-  out RGB for those.
+  out RGB for those. `Hdr::Fake` is previewed the same way.
 - PQ and HLG: one 16-bit BT.2100 PQ image. HLG and narrower primaries (BT.709,
   Display P3) are converted to it (`pq.rs`), at the largest preview size
   rather than the full image.

@@ -123,6 +123,7 @@ const PreviewControlsImpl = ({
       {informationOpen && (
         <PreviewInformation
           file={file}
+          container={container}
           onClose={() => setInformationOpen(false)}
         />
       )}

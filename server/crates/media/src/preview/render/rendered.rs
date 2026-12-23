@@ -161,7 +161,7 @@ fn render_at<K: Copy>(
         mime if !DECODABLE.contains(&mime) => Err(PreviewError::UnsupportedFormat(mime)),
         _ => {
             match hdr {
-                Some(Hdr::None) | None => {}
+                Some(Hdr::None | Hdr::Fake) | None => {}
                 Some(_) => return Err(PreviewError::HdrUnsupported),
             }
             let (image, icc) = decode(ImageReader::new(Cursor::new(bytes)).with_guessed_format()?)?;

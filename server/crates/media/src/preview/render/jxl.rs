@@ -43,7 +43,7 @@ fn jxl_pixels(file: &[u8], hdr: Option<Hdr>) -> Result<JxlPixels, PreviewError> 
     match hdr {
         Some(Hdr::Unknown) => Ok(JxlPixels::Jpeg(unpack_jpeg(file)?)),
         Some(Hdr::Pq | Hdr::Hlg) => Ok(JxlPixels::Pq(decode_jxl_pq(file)?)),
-        Some(Hdr::None) | None => {
+        Some(Hdr::None | Hdr::Fake) | None => {
             let (image, icc) = decode_jxl_sdr(file)?;
             Ok(JxlPixels::Sdr { image, icc })
         }

@@ -1,4 +1,5 @@
-import { CloseOutlined } from "@ant-design/icons";
+import { CloseOutlined, QuestionCircleOutlined } from "@ant-design/icons";
+import { Tooltip } from "antd";
 
 import type { Hdr, StorageFile } from "../../../api/storage.io";
 import { formatFileSize } from "../../../core/helpers/fileSize";
@@ -9,11 +10,14 @@ import styles from "./PreviewInformation.module.css";
 
 type PreviewInformationProps = {
   file: StorageFile;
+  /** The preview dialog, so the tooltip stays inside its top layer. */
+  container: HTMLElement;
   onClose: () => void;
 };
 
 export const PreviewInformation = ({
   file,
+  container,
   onClose,
 }: PreviewInformationProps) => {
   const { name, mime, size } = file;
@@ -38,7 +42,9 @@ export const PreviewInformation = ({
         <dt>Dimensions</dt>
         <dd>{`${image.width} × ${image.height} px`}</dd>
         <dt>Dynamic range</dt>
-        <dd>{dynamicRanges[image.hdr]}</dd>
+        <dd>
+          <DynamicRange hdr={image.hdr} container={container} />
+        </dd>
         <dt>File name</dt>
         <dd className={styles.filename} title={name}>
           {name}
@@ -52,10 +58,40 @@ export const PreviewInformation = ({
   );
 };
 
+type DynamicRangeProps = {
+  hdr: Hdr;
+  container: HTMLElement;
+};
+
+const DynamicRange = ({ hdr, container }: DynamicRangeProps) => {
+  const note = dynamicRangeNotes[hdr];
+  return (
+    <span className={styles.range}>
+      {dynamicRanges[hdr]}
+      {note != null && (
+        <Tooltip title={note} getPopupContainer={() => container}>
+          <button
+            type="button"
+            className={styles.hint}
+            aria-label="About this dynamic range"
+          >
+            <QuestionCircleOutlined />
+          </button>
+        </Tooltip>
+      )}
+    </span>
+  );
+};
+
 const dynamicRanges: Record<Hdr, string> = {
   none: "SDR",
+  fake: "SDR (fake HDR)",
   gain_map: "HDR · Gain map",
   pq: "HDR · PQ",
   hlg: "HDR · HLG",
   unknown: "Unknown",
+};
+
+const dynamicRangeNotes: Partial<Record<Hdr, string>> = {
+  fake: "The file's metadata declares HDR, but the HDR data isn't in it.",
 };
