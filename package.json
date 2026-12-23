@@ -8,6 +8,7 @@
   "scripts": {
     "prepare": "prek install --hook-type pre-commit --hook-type pre-push",
     "postinstall": "patch-package --patch-dir client/patches",
+    "deploy": "bash scripts/deploy.sh",
     "lint": "prek run --all-files",
     "typecheck": "npm run typecheck -w client",
     "format": "npm run format -w client --",
