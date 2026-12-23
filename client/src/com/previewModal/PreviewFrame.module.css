@@ -13,6 +13,9 @@
 .center {
   left: 50%;
   transform: translate(-50%, -50%);
+  /* Should speed up any animations and eliminate the rendering artifacts.
+     Like this one: https://issues.chromium.org/issues/572302943 */
+  will-change: transform;
 }
 
 .right {
