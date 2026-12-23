@@ -1,3 +1,6 @@
+/** macOS or iOS. `navigator.platform` is deprecated; the UA string still names the OS. */
+export const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+
 /** The document's root `font-size` in px, or 16 if it can't be read. */
 export const rootFontSize = (): number => {
   const size = parseFloat(getComputedStyle(document.documentElement).fontSize);

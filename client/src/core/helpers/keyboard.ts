@@ -23,6 +23,21 @@ export const formatKeyChord = (event: KeyboardEvent): string => {
   return parts.join("-");
 };
 
+/**
+ * An editable control owns keys like Backspace, so a shortcut must not fire
+ * while one is focused.
+ */
+export const isTypingTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) return false;
+
+  return (
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  );
+};
+
 /** Keys that are already represented by a modifier prefix. */
 const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph"]);
 

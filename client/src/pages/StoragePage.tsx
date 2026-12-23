@@ -19,6 +19,7 @@ import { joinPath } from "../core/helpers/path";
 import { useAsyncEffect } from "../core/hooks/useAsyncEffect";
 import { useLocalStorageState } from "../core/hooks/useLocalStorageState";
 import { parseStorageUrl } from "../core/routes";
+import { useKeyboard } from "./useKeyboard";
 
 /**
  * Lists a directory of `STORAGE`. Mounted at `/storage/*`; the rest of the URL is the
@@ -36,6 +37,7 @@ export const StoragePage = () => {
     null,
   );
   const feed = useStorageFeed(path);
+  useKeyboard({ segments });
 
   // The container outlives directories, so it would keep the previous one's offset.
   useAsyncEffect(() => {
