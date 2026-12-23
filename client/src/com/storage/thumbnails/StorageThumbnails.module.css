@@ -31,6 +31,32 @@
   padding: 0.3rem;
 }
 
+@media (width < 50rem) {
+  .grid {
+    --thumb-columns: 4;
+  }
+
+  .item,
+  .skeleton {
+    box-sizing: border-box;
+    width: calc(
+      (100% - (var(--thumb-columns) - 1) * 1rem) / var(--thumb-columns)
+    );
+  }
+}
+
+@media (width < 41rem) {
+  .grid {
+    --thumb-columns: 3;
+  }
+}
+
+@media (width < 31rem) {
+  .grid {
+    --thumb-columns: 2;
+  }
+}
+
 .skeletonName {
   margin-top: 0.25rem;
 }

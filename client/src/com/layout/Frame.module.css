@@ -10,6 +10,14 @@
 @media (max-width: 61rem) {
   .root {
     --gutter: 0.5rem;
+
+    padding: 0;
+  }
+
+  .frame {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 }
 
