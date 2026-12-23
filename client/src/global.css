@@ -15,6 +15,7 @@
   --color-background-secondary: #f8f8f8;
   --color-entry-background-hover: #fff5e4;
   --color-overlay: rgb(40 40 40 / 80%);
+  --color-overlay-solid: rgb(40 40 40);
   --color-preview-chrome-bg: rgb(0 0 0 / 45%);
   --color-preview-chrome-bg-hover: rgb(0 0 0 / 25%);
   --color-preview-chrome-fg: #fff;

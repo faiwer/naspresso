@@ -20,6 +20,13 @@
   outline: none;
 }
 
+@media (pointer: coarse) {
+  .overlay {
+    /* Attempt to speed up the mobile animations. */
+    background: var(--color-overlay-solid);
+  }
+}
+
 .overlay::backdrop {
   background: transparent;
 }
