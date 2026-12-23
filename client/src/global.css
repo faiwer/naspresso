@@ -23,6 +23,13 @@
   --color-menu-kbd-fg: #ffffff;
   --color-preview-skeleton-gradient-from: #20272e;
   --color-preview-skeleton-gradient-to: #343f49;
+  --color-menu-trigger-bg: var(--color-surface-bg);
+  --color-menu-trigger-fg: rgb(0 0 0 / 65%);
+  --color-menu-trigger-fg-hover: var(--color-text);
+  --color-menu-trigger-border: #f5f5f5;
+  --shadow-menu-trigger:
+    0 0.0625rem 0.125rem 0 rgb(0 0 0 / 3%),
+    0 0.0625rem 0.375rem -0.0625rem rgb(0 0 0 / 2%);
 }
 
 html,
