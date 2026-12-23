@@ -36,6 +36,8 @@ export const PreviewActions = ({
       getPopupContainer={() => container}
       open={open}
       onOpenChange={onOpenChange}
+      // To .blur() once the menu is hidden. Otherwise it blocks the arrow keys.
+      destroyOnHidden
       menu={{
         items: [
           {
