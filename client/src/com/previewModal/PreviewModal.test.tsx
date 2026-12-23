@@ -25,6 +25,8 @@ vi.mock("@ant-design/icons", () => ({
   CloseOutlined: () => null,
   DownloadOutlined: () => null,
   EllipsisOutlined: () => null,
+  FullscreenExitOutlined: () => null,
+  FullscreenOutlined: () => null,
   InfoCircleOutlined: () => null,
   QuestionCircleOutlined: () => null,
   LoadingOutlined: () => null,
@@ -487,6 +489,44 @@ describe("PreviewModal", () => {
   });
 });
 
+describe("PreviewModal fullscreen", () => {
+  it("toggles fullscreen from the button and the plain F key", async () => {
+    const modal = await mount();
+    const fullscreen = installFullscreen();
+    const button = () =>
+      nullthrows(
+        modal.dialog.querySelector<HTMLButtonElement>(
+          'button[aria-label="Full screen"], button[aria-label="Exit full screen"]',
+        ),
+      );
+    const pressKey = (key: string, init: KeyboardEventInit = {}) =>
+      act(
+        () =>
+          void modal.dialog.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true, ...init }),
+          ),
+      );
+
+    // The button requests fullscreen and reflects it once the browser enters.
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    await act(() => button().click());
+    expect(fullscreen.request).toHaveBeenCalledOnce();
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+    await fullscreen.enter();
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+
+    // A modified chord is not the shortcut.
+    await pressKey("F", { shiftKey: true });
+    expect(fullscreen.exit).not.toHaveBeenCalled();
+
+    // The plain F leaves fullscreen, and the button follows.
+    await pressKey("f");
+    expect(fullscreen.exit).toHaveBeenCalledOnce();
+    await fullscreen.leave();
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
 describe("PreviewModal zoom presets", () => {
   it("shows, holds, and hides the presets with the rest of the chrome", async () => {
     const modal = await mount(true, true);
@@ -831,7 +871,11 @@ describe("PreviewModal actions", () => {
         '[aria-label="About this dynamic range"]',
       ),
     );
-    const note = nullthrows(modal.dialog.querySelector('[role="tooltip"]'));
+    const note = nullthrows(
+      Array.from(modal.dialog.querySelectorAll('[role="tooltip"]')).find(
+        (element) => element.textContent?.includes("HDR"),
+      ),
+    );
     expect(note.textContent).toContain("metadata declares HDR");
     expect(panel.contains(note)).toBe(false);
     expect(hint.getAttribute("aria-label")).toBe("About this dynamic range");
@@ -1067,6 +1111,49 @@ const mount = async (
         await up(2, 250);
         await up(1, 150);
       },
+    },
+  };
+};
+
+const installFullscreen = () => {
+  let fullscreenElement: Element | null = null;
+  const request = vi.fn(async () => {
+    fullscreenElement = document.documentElement;
+  });
+  const exit = vi.fn(async () => {
+    fullscreenElement = null;
+  });
+  const overrides = [
+    [document, "fullscreenElement", { get: () => fullscreenElement }],
+    [document, "exitFullscreen", { value: exit }],
+    [document.documentElement, "requestFullscreen", { value: request }],
+  ] as const;
+  const restore = overrides.map(([target, key, descriptor]) => {
+    const original = Object.getOwnPropertyDescriptor(target, key);
+    Object.defineProperty(target, key, { configurable: true, ...descriptor });
+    return () => {
+      if (original) {
+        Object.defineProperty(target, key, original);
+      } else {
+        Reflect.deleteProperty(target, key);
+      }
+    };
+  });
+  onTestFinished(() => restore.forEach((reset) => reset()));
+
+  const change = () =>
+    act(() => void document.dispatchEvent(new Event("fullscreenchange")));
+
+  return {
+    request,
+    exit,
+    enter: async () => {
+      fullscreenElement = document.documentElement;
+      await change();
+    },
+    leave: async () => {
+      fullscreenElement = null;
+      await change();
     },
   };
 };

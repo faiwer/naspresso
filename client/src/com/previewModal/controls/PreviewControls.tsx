@@ -12,6 +12,7 @@ import { formatKeyChord } from "../../../core/helpers/keyboard";
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
 import type { ZoomPresetControls } from "../pan/useZoomFrame";
 import { PreviewActions } from "./PreviewActions";
+import { PreviewFullscreen } from "./PreviewFullscreen";
 import { INFORMATION_KEY, PreviewInformation } from "./PreviewInformation";
 import { usePreviewChrome } from "./usePreviewChrome";
 import { useZoomPresetKeys } from "./useZoomPresetKeys";
@@ -116,11 +117,8 @@ const PreviewControlsImpl = ({
           </div>
         )}
         <div className={styles.topRight}>
-          <ZoomPresets
-            className={styles.presets}
-            presets={presets}
-            container={container}
-          />
+          <ZoomPresets presets={presets} container={container} />
+          <PreviewFullscreen viewport={viewport} container={container} />
           <PreviewActions
             className={clsx(styles.button, styles.actions)}
             container={container}

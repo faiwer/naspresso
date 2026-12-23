@@ -72,16 +72,18 @@
 }
 
 .actions,
+.fullscreen,
 .close {
   position: static;
   transform: none;
 }
 
-.actions {
+.actions,
+.fullscreen {
   width: var(--preview-compact-control-height);
   height: var(--preview-compact-control-height);
   padding: 0;
-  font-size: 1.25rem;
+  font-size: 1rem;
   border: none;
 }
 

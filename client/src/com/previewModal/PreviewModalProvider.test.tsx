@@ -51,13 +51,13 @@ describe("preview fullscreen", () => {
     expect(preview.exit).toHaveBeenCalledOnce();
   });
 
-  it("preserves fullscreen that was already active", async () => {
+  it("exits a fullscreen that was already active", async () => {
     const preview = await mount();
     await preview.enterFullscreen();
     await preview.open();
     await preview.close();
     expect(preview.request).not.toHaveBeenCalled();
-    expect(preview.exit).not.toHaveBeenCalled();
+    expect(preview.exit).toHaveBeenCalledOnce();
   });
 
   it("still opens if the browser rejects fullscreen", async () => {
@@ -74,6 +74,11 @@ describe("preview fullscreen", () => {
     await preview.open();
     expect(preview.isOpen()).toBe(true);
     expect(preview.request).not.toHaveBeenCalled();
+
+    // The user toggles fullscreen from the preview's own button.
+    await preview.enterFullscreen();
+    await preview.close();
+    expect(preview.exit).toHaveBeenCalledOnce();
   });
 });
 

@@ -119,6 +119,9 @@ alwaysApply: true
   expected behavior matters. For example, `// Finishing the probe first must
   not open the modal while fullscreen is pending.` Avoid generic labels like
   `// Arrange` and comments that just repeat the next line.
+- Do not assert layout positions: element order, which child index a node
+  occupies, or where it sits among its siblings. Assert what the control does
+  instead, such as the request a click sends or the state a key changes.
 
 ## Checks
 

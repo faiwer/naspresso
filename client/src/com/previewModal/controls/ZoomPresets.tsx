@@ -4,25 +4,21 @@ import clsx from "clsx";
 import { TooltipKbd } from "../../keyboard/TooltipKbd";
 import { ZOOM_PRESET_KEYS, type ZoomPresetControls } from "../pan/useZoomFrame";
 
+import chromeStyles from "./PreviewControls.module.css";
 import styles from "./ZoomPresets.module.css";
 
 type ZoomPresetsProps = {
-  className: string;
   presets: ZoomPresetControls;
   container: HTMLElement;
 };
 
 /** Fit and 1:1 zoom buttons. Hidden when both land on the same scale. */
-export const ZoomPresets = ({
-  className,
-  presets,
-  container,
-}: ZoomPresetsProps) => {
+export const ZoomPresets = ({ presets, container }: ZoomPresetsProps) => {
   if (presets.fitActive && presets.actualActive) return null;
 
   return (
     <div
-      className={clsx(styles.presets, className)}
+      className={clsx(styles.presets, chromeStyles.presets)}
       role="group"
       aria-label="Zoom presets"
       onPointerDown={(event) => event.stopPropagation()}

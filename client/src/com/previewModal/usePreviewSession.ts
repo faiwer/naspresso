@@ -25,10 +25,12 @@ export const usePreviewSession = () => {
   };
 
   const release = useStableCallback(() => {
-    const { fullscreen } = active.current ?? {};
+    const opening = active.current;
     active.current = null;
     document.documentElement.classList.remove(styles.scrollLock);
-    void exitPreviewFullscreen(fullscreen ?? null);
+    if (opening) {
+      void exitPreviewFullscreen(opening.fullscreen);
+    }
   });
 
   const close = useStableCallback(() => {
@@ -140,8 +142,12 @@ const requestPreviewFullscreen = () => {
 const exitPreviewFullscreen = async (
   fullscreen: PreviewOpening["fullscreen"],
 ) => {
-  const element = await fullscreen;
-  if (element && document.fullscreenElement === element) {
+  // The request may still be pending, and resolving it is what enters
+  // fullscreen. Wait for it so the exit below sees that element.
+  await fullscreen;
+
+  const root = document.documentElement;
+  if (document.fullscreenElement === root) {
     try {
       await document.exitFullscreen();
     } catch {
