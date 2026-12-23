@@ -95,3 +95,6 @@ const dynamicRanges: Record<Hdr, string> = {
 const dynamicRangeNotes: Partial<Record<Hdr, string>> = {
   fake: "The file's metadata declares HDR, but the HDR data isn't in it.",
 };
+
+/** Plain key that toggles the panel. Shared with the actions menu. */
+export const INFORMATION_KEY = "I";

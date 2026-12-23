@@ -35,7 +35,7 @@ Each item is either a directory or a file. `kind` is `dir` or `file`.
 }
 ```
 
-`modified_at` and `created_at` are Unix milliseconds. `created_at` is `null` when the filesystem has no birth time. `size` is bytes. `image` is present only when the file's headers were read as an image: upright pixel size, how it carries HDR (`none`, `unknown`, `gain_map`, `pq`, `hlg`), and whether it has frames. `has_preview` is true when that image data is present and a preview bundle for this version of the file is already on disk, so asking for a thumbnail will not wait on a render.
+`modified_at` and `created_at` are Unix milliseconds. `created_at` is `null` when the filesystem has no birth time. `size` is bytes. `image` is present only when the file's headers were read as an image: upright pixel size, how it carries HDR (`none`, `unknown`, `gain_map`, `pq`, `hlg`, `fake`), and whether it has frames. `has_preview` is true when that image data is present and a preview bundle for this version of the file is already on disk, so asking for a thumbnail will not wait on a render.
 
 ### What gets listed
 

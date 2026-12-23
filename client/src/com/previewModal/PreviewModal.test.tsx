@@ -85,6 +85,7 @@ vi.mock("antd", () => ({
                     }}
                   >
                     {item.label}
+                    {"extra" in item && item.extra}
                   </div>
                 ) : null,
               )}
@@ -722,9 +723,16 @@ describe("PreviewModal actions", () => {
       await act(() => trigger.click());
       const item = Array.from(
         modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-      ).find((element) => element.textContent === label);
+      ).find((element) => element.textContent?.startsWith(label));
       await act(() => nullthrows(item).click());
     };
+    const pressKey = (key: string, init: KeyboardEventInit = {}) =>
+      act(
+        () =>
+          void modal.dialog.dispatchEvent(
+            new KeyboardEvent("keydown", { key, bubbles: true, ...init }),
+          ),
+      );
 
     // The panel starts hidden and opens without becoming part of the fading chrome.
     expect(panel()).toBeNull();
@@ -773,6 +781,21 @@ describe("PreviewModal actions", () => {
     await act(() => close.click());
     expect(panel()).toBeNull();
     expect(modal.picture()).toBe(nextName);
+
+    // The plain "I" toggles the panel. A modified chord, like shift-I, does not.
+    await pressKey("i");
+    expect(panel()).not.toBeNull();
+    await pressKey("I", { shiftKey: true });
+    expect(panel()).not.toBeNull();
+    await pressKey("i");
+    expect(panel()).toBeNull();
+    await act(() => trigger.click());
+    const item = nullthrows(
+      Array.from(
+        modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find((element) => element.textContent?.startsWith("Information panel")),
+    );
+    expect(item.querySelector("kbd")?.textContent).toBe("I");
   });
 
   it("explains a fake HDR image inside the dialog", async () => {
@@ -794,7 +817,7 @@ describe("PreviewModal actions", () => {
     await act(() => trigger.click());
     const item = Array.from(
       modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-    ).find((element) => element.textContent === "Information panel");
+    ).find((element) => element.textContent?.startsWith("Information panel"));
     await act(() => nullthrows(item).click());
 
     const panel = nullthrows(

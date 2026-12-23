@@ -19,6 +19,8 @@
   --color-preview-chrome-bg-hover: rgb(0 0 0 / 25%);
   --color-preview-chrome-fg: #fff;
   --color-tooltip-kbd-bg: #818181;
+  --color-menu-kbd-bg: #2e2e2ea3;
+  --color-menu-kbd-fg: #ffffff;
   --color-preview-skeleton-gradient-from: #20272e;
   --color-preview-skeleton-gradient-to: #343f49;
 }

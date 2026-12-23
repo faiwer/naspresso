@@ -7,6 +7,8 @@ import { Dropdown } from "antd";
 
 import { getEntryFileUrl } from "../../../api/storage";
 import type { StorageFile } from "../../../api/storage.io";
+import { MenuOptionKbd } from "../../keyboard/MenuOptionKbd";
+import { INFORMATION_KEY } from "./PreviewInformation";
 
 type PreviewActionsProps = {
   className: string;
@@ -51,6 +53,7 @@ export const PreviewActions = ({
             label: informationOpen
               ? "Hide information panel"
               : "Information panel",
+            extra: <MenuOptionKbd chord={INFORMATION_KEY} />,
             onClick: onToggleInformation,
           },
         ],

@@ -1,6 +1,7 @@
 import { Tooltip } from "antd";
 import clsx from "clsx";
 
+import { TooltipKbd } from "../../keyboard/TooltipKbd";
 import { ZOOM_PRESET_KEYS, type ZoomPresetControls } from "../pan/useZoomFrame";
 
 import styles from "./ZoomPresets.module.css";
@@ -29,8 +30,7 @@ export const ZoomPresets = ({
       <Tooltip
         title={
           <span className={styles.tooltip}>
-            Fit to screen{" "}
-            <kbd className={styles.key}>{ZOOM_PRESET_KEYS.fit}</kbd>
+            Fit to screen <TooltipKbd chord={ZOOM_PRESET_KEYS.fit} />
           </span>
         }
         placement="bottom"

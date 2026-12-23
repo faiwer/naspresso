@@ -8,9 +8,11 @@ import clsx from "clsx";
 import { createPortal, useState } from "react";
 
 import type { StorageFile } from "../../../api/storage.io";
+import { formatKeyChord } from "../../../core/helpers/keyboard";
+import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
 import type { ZoomPresetControls } from "../pan/useZoomFrame";
 import { PreviewActions } from "./PreviewActions";
-import { PreviewInformation } from "./PreviewInformation";
+import { INFORMATION_KEY, PreviewInformation } from "./PreviewInformation";
 import { usePreviewChrome } from "./usePreviewChrome";
 import { useZoomPresetKeys } from "./useZoomPresetKeys";
 import { ZoomPresets } from "./ZoomPresets";
@@ -60,6 +62,24 @@ const PreviewControlsImpl = ({
   const isLast = pos === count - 1;
   const waiting = isLast && isLoading;
   useZoomPresetKeys({ viewport, presets });
+
+  // The plain "I" toggles the panel. A modified chord, like shift-I, does not.
+  useAsyncEffect(
+    (abortSignal) => {
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (formatKeyChord(event) !== INFORMATION_KEY) return;
+
+        event.preventDefault();
+        if (event.repeat) return;
+        setInformationOpen((open) => !open);
+      };
+
+      viewport.ownerDocument.addEventListener("keydown", onKeyDown, {
+        signal: abortSignal,
+      });
+    },
+    [viewport],
+  );
 
   return (
     <>

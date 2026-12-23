@@ -1,0 +1,9 @@
+.key {
+  padding: 0.1rem 0.5rem;
+  font-family: inherit;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-menu-kbd-fg);
+  background: var(--color-menu-kbd-bg);
+  border-radius: 0.25rem;
+}
