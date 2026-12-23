@@ -16,7 +16,9 @@ export const useLocalStorageState = <Schema extends z.ZodType>(
   schema: Schema,
   initial: z.infer<Schema> | (() => z.infer<Schema>),
 ): [z.infer<Schema>, StateSetter<z.infer<Schema>>] => {
-  const [state, setState] = useState(() => readStored(key, schema, initial));
+  const [state, setState] = useState(() =>
+    readLocalStorageState(key, schema, initial),
+  );
 
   const setStored = useStableCallback(
     (action: StateUpdate<z.infer<Schema>>) => {
@@ -31,7 +33,11 @@ export const useLocalStorageState = <Schema extends z.ZodType>(
   return [state, setStored];
 };
 
-const readStored = <Schema extends z.ZodType>(
+/**
+ * The stored JSON for `key` when `schema` accepts it, otherwise `initial`. A
+ * missing or invalid entry is left as it is.
+ */
+export const readLocalStorageState = <Schema extends z.ZodType>(
   key: string,
   schema: Schema,
   initial: z.infer<Schema> | (() => z.infer<Schema>),

@@ -4,6 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
+import { AUTO_FULLSCREEN_KEY } from "./autoFullscreen";
 import {
   usePreviewModalContextX,
   type PreviewHandle,
@@ -79,6 +80,17 @@ describe("preview fullscreen", () => {
     await preview.enterFullscreen();
     await preview.close();
     expect(preview.exit).toHaveBeenCalledOnce();
+  });
+
+  it("requests fullscreen for a fine pointer when the setting is on", async () => {
+    const preview = await mount(false, true, Promise.resolve(new Set()), true);
+    await preview.open();
+    expect(preview.request).toHaveBeenCalledOnce();
+    expect(preview.isOpen()).toBe(false);
+
+    // The dialog waits for fullscreen, same as a coarse-pointer opening.
+    await preview.enterFullscreen();
+    expect(preview.isOpen()).toBe(true);
   });
 });
 
@@ -223,6 +235,7 @@ const mount = async (
   coarse = true,
   paged = true,
   formatCheck: Promise<ReadonlySet<string>> = Promise.resolve(new Set()),
+  autoFullscreen = false,
 ) => {
   vi.mocked(getUnsupportedImageMimes).mockReset().mockReturnValue(formatCheck);
   const host = document.createElement("div");
@@ -285,6 +298,11 @@ const mount = async (
       />
     );
   };
+
+  if (autoFullscreen) {
+    localStorage.setItem(AUTO_FULLSCREEN_KEY, "true");
+  }
+  onTestFinished(() => localStorage.removeItem(AUTO_FULLSCREEN_KEY));
 
   await act(() =>
     root.render(

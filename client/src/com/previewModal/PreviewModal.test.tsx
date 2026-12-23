@@ -12,6 +12,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
+import { AUTO_FULLSCREEN_KEY } from "./autoFullscreen";
 import type { PreviewSession } from "./context";
 import { PreviewModal } from "./PreviewModal";
 
@@ -23,8 +24,10 @@ vi.mock("@ant-design/icons", () => ({
   ArrowLeftOutlined: () => null,
   ArrowRightOutlined: () => null,
   CloseOutlined: () => null,
+  CheckOutlined: () => <i className="anticon-check" />,
   DownloadOutlined: () => null,
   EllipsisOutlined: () => null,
+  ExpandOutlined: () => null,
   FullscreenExitOutlined: () => null,
   FullscreenOutlined: () => null,
   InfoCircleOutlined: () => null,
@@ -692,11 +695,7 @@ describe("PreviewModal actions", () => {
       ),
     }));
 
-    const trigger = nullthrows(
-      modal.dialog.querySelector<HTMLButtonElement>(
-        'button[aria-label="More actions"]',
-      ),
-    );
+    const trigger = modal.actions();
     const download = () =>
       nullthrows(modal.dialog.querySelector<HTMLAnchorElement>("a[download]"));
 
@@ -751,20 +750,13 @@ describe("PreviewModal actions", () => {
           : file,
       ),
     }));
-    const trigger = nullthrows(
-      modal.dialog.querySelector<HTMLButtonElement>(
-        '[aria-label="More actions"]',
-      ),
-    );
+    const trigger = modal.actions();
     const layer = nullthrows(trigger.closest(`.${controlsStyles.layer}`));
     const panel = () =>
       modal.dialog.querySelector('section[aria-label="Image information"]');
     const choose = async (label: string) => {
       await act(() => trigger.click());
-      const item = Array.from(
-        modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-      ).find((element) => element.textContent?.startsWith(label));
-      await act(() => nullthrows(item).click());
+      await act(() => modal.menuItem(label).click());
     };
     const pressKey = (key: string, init: KeyboardEventInit = {}) =>
       act(
@@ -830,12 +822,9 @@ describe("PreviewModal actions", () => {
     await pressKey("i");
     expect(panel()).toBeNull();
     await act(() => trigger.click());
-    const item = nullthrows(
-      Array.from(
-        modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-      ).find((element) => element.textContent?.startsWith("Information panel")),
-    );
-    expect(item.querySelector("kbd")?.textContent).toBe("I");
+    expect(
+      modal.menuItem("Information panel").querySelector("kbd")?.textContent,
+    ).toBe("I");
   });
 
   it("explains a fake HDR image inside the dialog", async () => {
@@ -849,16 +838,9 @@ describe("PreviewModal actions", () => {
         image: { width: 800, height: 600, hdr: "fake", animated: false },
       })),
     }));
-    const trigger = nullthrows(
-      modal.dialog.querySelector<HTMLButtonElement>(
-        '[aria-label="More actions"]',
-      ),
-    );
+    const trigger = modal.actions();
     await act(() => trigger.click());
-    const item = Array.from(
-      modal.dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
-    ).find((element) => element.textContent?.startsWith("Information panel"));
-    await act(() => nullthrows(item).click());
+    await act(() => modal.menuItem("Information panel").click());
 
     const panel = nullthrows(
       modal.dialog.querySelector('section[aria-label="Image information"]'),
@@ -879,6 +861,26 @@ describe("PreviewModal actions", () => {
     expect(note.textContent).toContain("metadata declares HDR");
     expect(panel.contains(note)).toBe(false);
     expect(hint.getAttribute("aria-label")).toBe("About this dynamic range");
+  });
+
+  it("toggles always full screen and keeps the choice", async () => {
+    const modal = await mount();
+    const trigger = modal.actions();
+    const item = () => modal.menuItem("Always full screen");
+
+    // Off by default, so the row shows no check.
+    await act(() => trigger.click());
+    expect(item().querySelector(".anticon-check")).toBeNull();
+
+    // Turning it on persists the setting and shows the check.
+    await act(() => item().click());
+    expect(localStorage.getItem(AUTO_FULLSCREEN_KEY)).toBe("true");
+    await act(() => trigger.click());
+    expect(item().querySelector(".anticon-check")).not.toBeNull();
+
+    // Turning it off again clears the check.
+    await act(() => item().click());
+    expect(localStorage.getItem(AUTO_FULLSCREEN_KEY)).toBe("false");
   });
 });
 
@@ -965,6 +967,7 @@ const mount = async (
     await act(() => root.unmount());
     host.remove();
     restore();
+    localStorage.removeItem(AUTO_FULLSCREEN_KEY);
   });
 
   const createFile = (name: string): StorageFile => ({
@@ -1061,9 +1064,24 @@ const mount = async (
       );
     });
 
+  const actions = () =>
+    nullthrows(
+      dialog.querySelector<HTMLButtonElement>('[aria-label="More actions"]'),
+    );
+
+  /** The open menu row whose text starts with `label`. */
+  const menuItem = (label: string) =>
+    nullthrows(
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ).find((element) => element.textContent?.startsWith(label)),
+    );
+
   return {
     dialog,
     track,
+    actions,
+    menuItem,
     center,
     preset,
     clickPreset: (label: string) => act(() => preset(label).click()),

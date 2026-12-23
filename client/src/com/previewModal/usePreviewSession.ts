@@ -2,6 +2,8 @@ import { useRef, useStableCallback, useState } from "react";
 
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
+import { readLocalStorageState } from "../../core/hooks/useLocalStorageState";
+import { AUTO_FULLSCREEN_STORAGE } from "./autoFullscreen";
 import type { OpenPreviewArgs, PreviewHandle, PreviewSession } from "./context";
 import { getUnsupportedImageMimes } from "./formats/imageFormatSupport";
 
@@ -58,7 +60,9 @@ export const usePreviewSession = () => {
       const { files, initialPos, segments, onNearEnd, onClose } = args;
       nullthrows(files[initialPos], "File not found");
 
-      const fullscreen = requestPreviewFullscreen();
+      const fullscreen = requestPreviewFullscreen(
+        readLocalStorageState(...AUTO_FULLSCREEN_STORAGE),
+      );
       // The modal covers the layout viewport only, so the document's scrollbar
       // would stay visible in the gutter beside it.
       document.documentElement.classList.add(styles.scrollLock);
@@ -121,14 +125,14 @@ type PendingPreviewSession = Omit<PreviewSession, "unsupportedImageMimes"> & {
   unsupportedImageMimes: null;
 };
 
-const requestPreviewFullscreen = () => {
+const requestPreviewFullscreen = (autoFullscreen: boolean) => {
   const root = document.documentElement;
   if (
     document.fullscreenElement ||
     !document.fullscreenEnabled ||
     !root.requestFullscreen ||
     !window.matchMedia ||
-    !window.matchMedia("(pointer: coarse)").matches
+    !(autoFullscreen || window.matchMedia("(pointer: coarse)").matches)
   ) {
     return null;
   }
