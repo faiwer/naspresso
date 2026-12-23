@@ -10,7 +10,7 @@ use std::{
 use media::{Hdr, ImageMetadata};
 
 const NAME: &[u8] = b"user.naspresso.file\0";
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 const HAS_IMAGE: u8 = 1;
 /// Sealed `.npe` record, before the clear version byte.
 const NPE_BODY: usize = 48;
@@ -30,7 +30,7 @@ pub(crate) struct Pending {
     pub bytes: Vec<u8>,
 }
 
-/// The stored record when it is version 1 and was captured at or after `modified`.
+/// The stored record when it is the current version and was captured at or after `modified`.
 pub(crate) fn load(path: &Path, modified: SystemTime) -> Option<Cached> {
     decode(&read_attr(path)?, modified)
 }
@@ -466,7 +466,7 @@ mod tests {
     fn a_wrong_version_or_mime_is_a_miss() {
         let stored = at(50);
         let mut bytes = encode("image/png", None, stored).unwrap();
-        bytes[0] = 2;
+        bytes[0] = VERSION.wrapping_add(1);
         assert_eq!(decode(&bytes, at(1)), None);
 
         let mut unknown = encode("text/plain", None, stored).unwrap();
