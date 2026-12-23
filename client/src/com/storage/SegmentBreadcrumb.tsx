@@ -27,7 +27,7 @@ export const SegmentBreadcrumb = ({
           : null
       }
       label={segment}
-      to={isLast ? to : undefined}
+      to={isLast ? undefined : to}
     />
   );
 };
@@ -56,8 +56,8 @@ export const makeSegmentBreadcrumbs = (
           key={index}
           segment={label}
           encryption={encryption}
-          isLast={index === segments.length - 2}
-          to={routes.storage(segments.slice(0, index))}
+          isLast={index === segments.length - 1}
+          to={routes.storage(segments.slice(0, index + 1))}
         />
       ),
     })),
