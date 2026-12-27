@@ -163,7 +163,14 @@ const mount = async (initialPos = 1) => {
 
   const Probe = () => {
     const [pos, setPos] = useState(initialPos);
-    const swipe = usePreviewSwipe(files, pos, setPos, viewport, isZoomedRef);
+    const swipe = usePreviewSwipe(
+      files,
+      pos,
+      setPos,
+      viewport,
+      isZoomedRef,
+      null,
+    );
     useLayoutEffect(() => {
       current = swipe;
       position = pos;

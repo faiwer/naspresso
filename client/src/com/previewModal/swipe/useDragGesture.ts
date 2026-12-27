@@ -3,6 +3,7 @@ import { useRef } from "react";
 import type { StorageFile } from "../../../api/storage.io";
 import type { Viewport } from "../fittedSize";
 import { asCssPixels, type CssPixels } from "../pixels";
+import type { PreviewTrace } from "../previewTrace";
 import {
   getCommitDelta,
   dragTranslate,
@@ -14,6 +15,7 @@ import { sampleDrag, sampleRelease, startDrag, type Drag } from "./pointer";
 import { frameWidth, neighborAt } from "./widths";
 
 type UseDragGestureArgs = {
+  trace: PreviewTrace | null;
   files: StorageFile[];
   pos: number;
   viewport: Viewport | null;
@@ -25,6 +27,7 @@ type UseDragGestureArgs = {
 
 /** Pointer handlers for one touch drag across the strip. */
 export const useDragGesture = ({
+  trace,
   files,
   pos,
   viewport,
@@ -72,6 +75,10 @@ export const useDragGesture = ({
 
     const currentWidth = frameWidth(files[pos], viewport);
     const neighbor = neighborAt(files, pos, getSwipeSide(sample.dx), viewport);
+    if (!drag.pastThreshold) {
+      trace?.start("swipe", { side: getSwipeSide(sample.dx) });
+    }
+    trace?.move("swipe");
     setMotion((prev) => ({
       ...prev,
       translateX: dragTranslate(
@@ -108,6 +115,8 @@ export const useDragGesture = ({
       ? getSnapDistance(viewport.width, currentWidth)
       : null;
     const delta = getCommitDelta(dx, velocityXPerMs, snapDistance);
+    trace?.end("swipe", { delta, event: event.type });
+    trace?.start("swipe-settle", { delta, input: event.type });
     const translateX =
       delta === 0 || snapDistance == null
         ? asCssPixels(0)

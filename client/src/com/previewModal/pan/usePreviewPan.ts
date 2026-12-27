@@ -1,4 +1,5 @@
 import type { CssPixelSize } from "../pixels";
+import type { PreviewTrace } from "../previewTrace";
 import type { FitRelativeScale } from "../scales";
 import { useKeyboardPan } from "./useKeyboardPan";
 import { useMousePan } from "./useMousePan";
@@ -7,6 +8,7 @@ import { useWheelZoom } from "./useWheelZoom";
 import { useZoomFrame } from "./useZoomFrame";
 
 type UsePreviewPanArgs = {
+  trace: PreviewTrace | null;
   pos: number;
   /** True during the landing animation after a swipe that passed the drag
    * threshold, or after an arrow navigation. */
@@ -24,6 +26,7 @@ type UsePreviewPanArgs = {
 
 /** Coordinate touch and desktop input on the center frame. */
 export const usePreviewPan = ({
+  trace,
   pos,
   swipeReleasing,
   cancelPendingSwipe,
@@ -33,6 +36,7 @@ export const usePreviewPan = ({
   isZoomedRef,
 }: UsePreviewPanArgs) => {
   const zoom = useZoomFrame({
+    trace,
     pos,
     fitted,
     actualScale,
@@ -40,6 +44,7 @@ export const usePreviewPan = ({
     isZoomedRef,
   });
   const gesture = usePanGesture({
+    trace,
     pos,
     swipeReleasing,
     cancelPendingSwipe,

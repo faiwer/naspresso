@@ -80,6 +80,8 @@ alwaysApply: true
   reads. `exhaustive-deps` is wrong about this and is not followed. Prefer
   `useAsyncEffect` / `useAsyncData`, whose deps aren't linted. Do not wrap a
   callback in `useStableCallback` just to satisfy that lint.
+- Suffix a ref variable with `Ref`: `const outcomeRef = useRef(…)`, not
+  `outcome`. A lone `ref` is fine when there is only one.
 - Never list a ref in an effect dependency array. A ref is not reactive, so
   `.current` changing does not re-run the effect. Read `.current` inside
   `useAsyncEffect`: its deps aren't linted, so the ref is not demanded.

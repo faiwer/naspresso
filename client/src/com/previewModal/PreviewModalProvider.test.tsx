@@ -6,6 +6,7 @@ import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { AUTO_FULLSCREEN_KEY } from "./autoFullscreen";
 import {
+  useIsPreviewModalOpen,
   usePreviewModalContextX,
   type PreviewHandle,
   type PreviewSession,
@@ -45,10 +46,15 @@ describe("preview fullscreen", () => {
     expect(preview.request).toHaveBeenCalledOnce();
     expect(preview.isOpen()).toBe(false);
 
+    // The page must not react to the modal until the modal covers it.
+    expect(preview.isBgPagePaused()).toBe(false);
+
     await preview.enterFullscreen();
     expect(preview.isOpen()).toBe(true);
+    expect(preview.isBgPagePaused()).toBe(true);
     await preview.close();
     expect(preview.isOpen()).toBe(false);
+    expect(preview.isBgPagePaused()).toBe(false);
     expect(preview.exit).toHaveBeenCalledOnce();
   });
 
@@ -286,6 +292,7 @@ const mount = async (
     return (
       <button
         className="open"
+        data-modal-open={String(useIsPreviewModalOpen())}
         onClick={() => {
           handle = openPreviewModal({
             files: [file],
@@ -321,6 +328,8 @@ const mount = async (
     open: () => click(".open"),
     close: () => click(".close"),
     isOpen: () => host.querySelector(".close") != null,
+    isBgPagePaused: () =>
+      host.querySelector<HTMLElement>(".open")?.dataset.modalOpen === "true",
     enterFullscreen: () =>
       act(async () => {
         fullscreenElement = document.documentElement;

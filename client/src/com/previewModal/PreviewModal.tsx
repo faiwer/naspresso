@@ -1,15 +1,24 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { formatKeyChord } from "../../core/helpers/keyboard";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../core/helpers/object";
-import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
+import {
+  useAsyncEffect,
+  useAsyncLayoutEffect,
+} from "../../core/hooks/useAsyncEffect";
 import { usePixelRatio } from "../../core/hooks/usePixelRatio";
 import type { PreviewSession } from "./context";
 import { UpgradeIndicator } from "./controls/UpgradeIndicator";
+import type { Viewport } from "./fittedSize";
 import type { PreviewSource } from "./pickPreviewSource";
 import { asCssPixelSize, type CssPixelSize } from "./pixels";
 import { PreviewStrip } from "./PreviewStrip";
+import {
+  createPreviewTrace,
+  usePreviewCommitCount,
+  type PreviewTrace,
+} from "./previewTrace";
 import { asDevicePixelRatio } from "./scales";
 import { usePreviewSwipe } from "./swipe/usePreviewSwipe";
 
@@ -44,15 +53,20 @@ export const PreviewModal = ({
   const zoomedRef = useRef(false);
   const [upgrading, setUpgrading] = useState(false);
   const [rememberedSources] = useState(() => new Map<string, PreviewSource>());
+  const [trace] = useState(createPreviewTrace);
   const swipe = usePreviewSwipe(
     session.files,
     pos,
     setPos,
     viewport,
     zoomedRef,
+    trace,
   );
   const file = nullthrows(session.files[pos]);
   const isLast = pos === session.files.length - 1;
+
+  usePreviewCommitCount(trace, "PreviewModal");
+  useViewportTrace(trace, viewport);
 
   const navigate = (delta: -1 | 1) => {
     if (delta === 1 && isLast) {
@@ -69,7 +83,7 @@ export const PreviewModal = ({
     }
   }, [pos, session.files.length]);
 
-  useLayoutEffect(() => {
+  useAsyncLayoutEffect(() => {
     const dialog = nullthrows(dialogRef.current);
     const element = nullthrows(viewportRef.current);
     // A closed dialog gives its viewport a size of 0 × 0.
@@ -85,9 +99,13 @@ export const PreviewModal = ({
     };
 
     update();
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(() => {
+      trace?.mark("viewport:resize-observer");
+      update();
+    });
     observer.observe(element);
     return () => {
+      trace?.close();
       observer.disconnect();
       dialog.close();
     };
@@ -126,6 +144,7 @@ export const PreviewModal = ({
       >
         {viewport && (
           <PreviewStrip
+            trace={trace}
             files={session.files}
             pos={pos}
             session={session}
@@ -150,6 +169,25 @@ export const PreviewModal = ({
       <div ref={setControlsContainer} />
     </dialog>
   );
+};
+
+/** Reports each committed viewport change to the trace. */
+const useViewportTrace = (
+  trace: PreviewTrace | null,
+  viewport: Viewport | null,
+) => {
+  const previousRef = useRef<Viewport | null>(null);
+
+  useAsyncLayoutEffect(() => {
+    if (!trace || !viewport) return;
+
+    // The modal's viewport also holds a DOM element, which can't be cloned
+    // into a performance entry.
+    const { width, height, pixelRatio } = viewport;
+    const current = { width, height, pixelRatio };
+    trace.viewport(previousRef.current, current);
+    previousRef.current = current;
+  }, [viewport?.width, viewport?.height, viewport?.pixelRatio]);
 };
 
 type MeasuredViewport = CssPixelSize & { element: HTMLDivElement };

@@ -787,8 +787,10 @@ const mount = async (pixelRatio = 1) => {
       (pos) => setProps((prev) => ({ ...prev, pos })),
       viewport,
       isZoomedRef,
+      null,
     );
     const pan = usePreviewPan({
+      trace: null,
       pos,
       fitted: size,
       actualScale,

@@ -2,6 +2,7 @@ import { useState, useStableCallback } from "react";
 
 import type { StorageFile } from "../../../api/storage.io";
 import type { Viewport } from "../fittedSize";
+import type { PreviewTrace } from "../previewTrace";
 import {
   commitTranslate,
   getSnapDistance,
@@ -18,10 +19,12 @@ export const usePreviewSwipe = (
   setPos: (pos: number) => void,
   viewport: Viewport | null,
   isZoomedRef: { current: boolean },
+  trace: PreviewTrace | null,
 ) => {
   const [motion, setMotion] = useState(initialMotion);
 
   const gesture = useDragGesture({
+    trace,
     files,
     pos,
     viewport,
@@ -50,6 +53,7 @@ export const usePreviewSwipe = (
     // The 1st or the last image has no neighbor at the given direction.
     if (neighbor == null) return;
 
+    trace?.start("swipe-settle", { delta, input: "navigation" });
     setMotion((prev) => ({
       ...prev,
       translateX: commitTranslate(
@@ -69,7 +73,7 @@ export const usePreviewSwipe = (
     downloaded: motion.downloaded,
     markDownloaded,
     navigate,
-    onSettled: useOnSettled(pos, setMotion, setPos),
+    onSettled: useOnSettled(pos, setMotion, setPos, trace),
     ...gesture,
   };
 };
@@ -78,8 +82,10 @@ const useOnSettled = (
   pos: number,
   setMotion: (update: (motion: Motion) => Motion) => void,
   setPos: (pos: number) => void,
+  trace: PreviewTrace | null,
 ) => {
   return useStableCallback(() => {
+    trace?.end("swipe-settle");
     let delta: -1 | 0 | 1;
 
     setMotion((prev) => {

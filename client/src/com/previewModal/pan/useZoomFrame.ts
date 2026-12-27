@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { isDeepEqual } from "../../../core/helpers/object";
 import type { CssPixelSize } from "../pixels";
+import type { PreviewTrace } from "../previewTrace";
 import {
   asFitRelativeScale,
   FIT_SCALE,
@@ -28,6 +29,7 @@ export type ZoomPresetControls = {
 };
 
 type UseZoomFrameArgs = {
+  trace: PreviewTrace | null;
   pos: number;
   fitted: CssPixelSize;
   actualScale: FitRelativeScale;
@@ -38,6 +40,7 @@ type UseZoomFrameArgs = {
 
 /** Scale and pan of the center frame. Resets when the picture changes. */
 export const useZoomFrame = ({
+  trace,
   pos,
   fitted,
   actualScale,
@@ -58,6 +61,7 @@ export const useZoomFrame = ({
     if (inertiaFrame.current == null) return;
     cancelAnimationFrame(inertiaFrame.current);
     inertiaFrame.current = null;
+    trace?.end("inertia", { interrupted: true });
   };
 
   // True while the zoom-pan spring is running
@@ -89,6 +93,7 @@ export const useZoomFrame = ({
   useLayoutEffect(() => {
     zoomedRef.current = false;
 
+    trace?.end("zoom-settle", { interrupted: true });
     releasingRef.current = false;
     setReleasing(false);
 
@@ -138,6 +143,7 @@ export const useZoomFrame = ({
 
   const applyPreset = (scale: FitRelativeScale) => {
     stopInertia();
+    trace?.end("zoom-settle", { interrupted: true });
     releasingRef.current = false;
     setReleasing(false);
     onChange({ ...REST, scale });
@@ -170,16 +176,24 @@ export const useZoomFrame = ({
         return;
 
       const start = performance.now();
+      trace?.start("inertia", { scale: target.scale });
       const tick = (now: number) => {
         const { pan, done } = sample(Math.max(0, now - start));
         onChange({ scale: target.scale, pan });
         inertiaFrame.current = done ? null : requestAnimationFrame(tick);
+        if (done) {
+          trace?.end("inertia");
+        }
       };
       inertiaFrame.current = requestAnimationFrame(tick);
       return;
     }
 
     // Start the spring animation.
+    trace?.start("zoom-settle", {
+      fromScale: current.scale,
+      toScale: target.scale,
+    });
     zoomPanRef.current = target;
     zoomedRef.current = true;
     releasingRef.current = true;
@@ -189,6 +203,7 @@ export const useZoomFrame = ({
 
   /** The spring (rubber band) animation is finished. */
   const onSettled = () => {
+    trace?.end("zoom-settle");
     releasingRef.current = false;
     setReleasing(false);
     zoomedRef.current = zoomPanRef.current.scale > 1;

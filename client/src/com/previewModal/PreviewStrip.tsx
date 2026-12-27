@@ -15,6 +15,7 @@ import { usePreviewPan } from "./pan/usePreviewPan";
 import type { PreviewSource } from "./pickPreviewSource";
 import { asCssPixels, asImagePixelSize, type CssPixels } from "./pixels";
 import { PreviewFrame } from "./PreviewFrame";
+import { usePreviewCommitCount, type PreviewTrace } from "./previewTrace";
 import {
   neighborShift,
   SETTLE_MS,
@@ -29,6 +30,7 @@ type PreviewStripProps = Pick<
   React.ComponentProps<typeof PreviewControls>,
   "onClose" | "onNavigate"
 > & {
+  trace: PreviewTrace | null;
   files: StorageFile[];
   pos: number;
   session: PreviewSession;
@@ -53,6 +55,7 @@ type PreviewStripProps = Pick<
 
 /** The current image and the neighbors flush with the viewport edges. */
 export const PreviewStrip = ({
+  trace,
   files,
   pos,
   session,
@@ -79,6 +82,7 @@ export const PreviewStrip = ({
   const centerImage = asImagePixelSize(nullthrows(centerFile.image));
   const { size: centerBox, actualScale } = fittedSize(centerImage, viewport);
   const pan = usePreviewPan({
+    trace,
     pos,
     swipeReleasing,
     fitted: centerBox,
@@ -146,6 +150,9 @@ export const PreviewStrip = ({
     },
     [translateX, pan.transform],
   );
+
+  usePreviewCommitCount(trace, "PreviewStrip");
+
   useAsyncEffect(() => {
     if (swipeReleasing && !hasRunningTransform(nullthrows(trackRef.current))) {
       // Normally, the browser would fire `onTransitionEnd` when the animation
@@ -178,6 +185,7 @@ export const PreviewStrip = ({
     >
       {leftFile && (
         <PreviewFrame
+          trace={trace}
           key={leftFile.name}
           file={leftFile}
           segments={session.segments}
@@ -198,6 +206,7 @@ export const PreviewStrip = ({
         />
       )}
       <PreviewFrame
+        trace={trace}
         key={centerFile.name}
         file={centerFile}
         segments={session.segments}
@@ -221,6 +230,7 @@ export const PreviewStrip = ({
       />
       {rightFile && (
         <PreviewFrame
+          trace={trace}
           key={rightFile.name}
           file={rightFile}
           segments={session.segments}
@@ -236,6 +246,7 @@ export const PreviewStrip = ({
         />
       )}
       <PreviewControls
+        trace={trace}
         viewport={viewport.element}
         pos={pos}
         count={session.files.length}

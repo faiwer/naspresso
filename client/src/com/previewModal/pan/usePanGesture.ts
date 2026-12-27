@@ -2,6 +2,7 @@ import { useRef } from "react";
 
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
 import type { CssPixelSize } from "../pixels";
+import type { PreviewTrace } from "../previewTrace";
 import type { FitRelativeScale } from "../scales";
 import { type Velocity } from "../velocity";
 import {
@@ -15,6 +16,7 @@ import { useTouchPointers } from "./useTouchPointers";
 import { type ZoomPan } from "./zoomPan";
 
 type UsePanGestureArgs = {
+  trace: PreviewTrace | null;
   pos: number;
   /** True during the landing animation after a swipe that passed the drag
    * threshold, or after an arrow navigation. */
@@ -38,6 +40,7 @@ type Gesture = PanDrag | PinchDrag;
 
 /** Touch listeners for a pinch and for a one-finger pan once the picture is zoomed. */
 export const usePanGesture = ({
+  trace,
   pos,
   swipeReleasing,
   cancelPendingSwipe,
@@ -55,6 +58,9 @@ export const usePanGesture = ({
   const gesture = useRef<Gesture | null>(null);
 
   useAsyncEffect(() => {
+    if (gesture.current) {
+      trace?.end(gesture.current.kind, { event: "picture-changed" });
+    }
     gesture.current = null;
   }, [pos]);
 
@@ -80,6 +86,7 @@ export const usePanGesture = ({
 
       event.stopPropagation();
       gesture.current = startPanGesture(event, zoomPanRef.current.pan, false);
+      trace?.start("pan", { scale: zoomPanRef.current.scale });
       return;
     }
 
@@ -87,6 +94,8 @@ export const usePanGesture = ({
     event.stopPropagation();
     const [first, second] = [...pointers.values()];
     gesture.current = startPinchGesture(zoomPanRef.current, first, second);
+    trace?.end("pan", { event: "pinch-started" });
+    trace?.start("pinch", { scale: zoomPanRef.current.scale });
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -102,6 +111,7 @@ export const usePanGesture = ({
       if (event.pointerId !== activeGesture.pointerId) return;
 
       event.stopPropagation();
+      trace?.move("pan");
       activeGesture.velocity.record(event);
       const next = calcPanBy(activeGesture, event, zoomPanRef.current.scale);
       // `null` means the finger hasn't reached the drag threshold yet.
@@ -121,6 +131,7 @@ export const usePanGesture = ({
     }
 
     event.stopPropagation();
+    trace?.move("pinch");
     setZoomPan(
       calcPinchBy(activeGesture, pointers, maxScale, fitted, viewport),
     );
@@ -149,6 +160,15 @@ export const usePanGesture = ({
       zoomPanRef.current,
       event.timeStamp,
     );
+
+    if (gesture.current?.kind !== activeGesture.kind) {
+      const scale = zoomPanRef.current.scale;
+      trace?.end(activeGesture.kind, { event: event.type, scale });
+      if (gesture.current) {
+        trace?.start(gesture.current.kind, { scale });
+      }
+    }
+
     if (!gesture.current) {
       // No active gesture. Swipe becomes available once the picture is
       // at scale 1 and any spring animation has finished.

@@ -11,6 +11,7 @@ import type { StorageFile } from "../../../api/storage.io";
 import { formatKeyChord } from "../../../core/helpers/keyboard";
 import { useAsyncEffect } from "../../../core/hooks/useAsyncEffect";
 import type { ZoomPresetControls } from "../pan/useZoomFrame";
+import { usePreviewCommitCount, type PreviewTrace } from "../previewTrace";
 import { PreviewActions } from "./PreviewActions";
 import { PreviewFullscreen } from "./PreviewFullscreen";
 import { INFORMATION_KEY, PreviewInformation } from "./PreviewInformation";
@@ -21,6 +22,7 @@ import { ZoomPresets } from "./ZoomPresets";
 import styles from "./PreviewControls.module.css";
 
 type PreviewControlsProps = {
+  trace: PreviewTrace | null;
   viewport: HTMLElement;
   pos: number;
   count: number;
@@ -45,6 +47,7 @@ export const PreviewControls = (props: PreviewControlsProps) => {
 
 /** Mouse controls over the preview: navigation, zoom, and close. */
 const PreviewControlsImpl = ({
+  trace,
   viewport,
   pos,
   count,
@@ -63,6 +66,7 @@ const PreviewControlsImpl = ({
   const isLast = pos === count - 1;
   const waiting = isLast && isLoading;
   useZoomPresetKeys({ viewport, presets });
+  usePreviewCommitCount(trace, "PreviewControls");
 
   // The plain "I" toggles the panel. A modified chord, like shift-I, does not.
   useAsyncEffect(
