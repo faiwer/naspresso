@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { IS_ANDROID } from "../../core/helpers/browser";
 import { formatKeyChord } from "../../core/helpers/keyboard";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../core/helpers/object";
@@ -21,6 +22,7 @@ import {
 } from "./previewTrace";
 import { asDevicePixelRatio } from "./scales";
 import { usePreviewSwipe } from "./swipe/usePreviewSwipe";
+import { useHideOnRotation } from "./useHideOnRotation";
 
 import styles from "./PreviewModal.module.css";
 
@@ -67,6 +69,10 @@ export const PreviewModal = ({
 
   usePreviewCommitCount(trace, "PreviewModal");
   useViewportTrace(trace, viewport);
+  if (IS_ANDROID) {
+    // oxlint-disable-next-line react/hooks -- constant.
+    useHideOnRotation(viewportRef);
+  }
 
   const navigate = (delta: -1 | 1) => {
     if (delta === 1 && isLast) {
