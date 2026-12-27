@@ -3,7 +3,10 @@ import { useRef, useStableCallback } from "react";
 import type { StorageFile } from "../../api/storage.io";
 import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
-import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
+import {
+  useAsyncEffect,
+  useAsyncLayoutEffect,
+} from "../../core/hooks/useAsyncEffect";
 import type { PreviewSession } from "./context";
 import { PreviewControls } from "./controls/PreviewControls";
 import { fittedSize, type Viewport } from "./fittedSize";
@@ -134,6 +137,15 @@ export const PreviewStrip = ({
     shift: rightShift,
     swipeReleasing,
   });
+
+  const lastMotionAt = useRef(-Infinity);
+  useAsyncLayoutEffect(
+    // A cleanup skips the initial mount, which is not a motion.
+    () => () => {
+      lastMotionAt.current = performance.now();
+    },
+    [translateX, pan.transform],
+  );
   useAsyncEffect(() => {
     if (swipeReleasing && !hasRunningTransform(nullthrows(trackRef.current))) {
       // Normally, the browser would fire `onTransitionEnd` when the animation
@@ -171,6 +183,7 @@ export const PreviewStrip = ({
           segments={session.segments}
           unsupportedImageMimes={session.unsupportedImageMimes}
           rememberedSources={rememberedSources}
+          lastMotionAt={lastMotionAt}
           pixelRatio={pixelRatio}
           side="left"
           style={leftMotionStyle}
@@ -190,6 +203,7 @@ export const PreviewStrip = ({
         segments={session.segments}
         unsupportedImageMimes={session.unsupportedImageMimes}
         rememberedSources={rememberedSources}
+        lastMotionAt={lastMotionAt}
         pixelRatio={pixelRatio}
         zoom={pan.sourceScale}
         side="center"
@@ -212,6 +226,7 @@ export const PreviewStrip = ({
           segments={session.segments}
           unsupportedImageMimes={session.unsupportedImageMimes}
           rememberedSources={rememberedSources}
+          lastMotionAt={lastMotionAt}
           pixelRatio={pixelRatio}
           side="right"
           style={rightMotionStyle}

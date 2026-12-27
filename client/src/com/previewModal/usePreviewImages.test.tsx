@@ -55,6 +55,7 @@ const Probe = ({ desired, rememberedSources, onPromote }: ProbeProps) => {
     canUpgrade,
     rememberedSources,
     entryName: "photo.jpg",
+    lastMotionAt: { current: -Infinity },
   });
 
   useLayoutEffect(() => {
@@ -131,6 +132,7 @@ const Center = ({ initial, onChange }: CenterProps) => {
     canUpgrade: true,
     rememberedSources: new Map(),
     entryName: "photo.jpg",
+    lastMotionAt: { current: -Infinity },
   });
 
   useLayoutEffect(() => {

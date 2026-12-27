@@ -28,6 +28,8 @@ type PreviewFrameProps = {
   side: FrameSide;
   width: CssPixels;
   height: CssPixels;
+  /** `performance.now()` of the last gesture or animation step. */
+  lastMotionAt: { current: number };
   /** Reports that the current slot has a paintable image. */
   onLoad?: () => void;
   /** Reports whether a larger image is loading to replace the shown one. */
@@ -55,6 +57,7 @@ export const PreviewFrame = ({
   side,
   width,
   height,
+  lastMotionAt,
   onLoad,
   onUpgradingChange,
   style,
@@ -81,6 +84,7 @@ export const PreviewFrame = ({
       canUpgrade: side === "center",
       rememberedSources,
       entryName: file.originalName ?? file.name,
+      lastMotionAt,
       onLoad,
     });
 

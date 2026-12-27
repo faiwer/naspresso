@@ -3,6 +3,7 @@ import { useRef, type CSSProperties } from "react";
 import { getPreviewSrcSet } from "../../../api/media";
 import type { ImageMetadata } from "../../../api/storage.io";
 import { Image } from "../../image/Image";
+import { useIsPreviewModalOpen } from "../../previewModal/context";
 import { usePreviewJob } from "../queue/usePreviewJob";
 
 import styles from "./StorageThumbnails.module.css";
@@ -27,17 +28,21 @@ export const ImagePreview = ({
 }: ImagePreviewProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const preview = usePreviewJob(ref, file, index, hasPreview);
+  const paused = useIsPreviewModalOpen();
+
   return (
     <div ref={ref} className={styles.preview} style={getPreviewStyle(image)}>
-      <Image
-        width={image.width}
-        height={image.height}
-        srcSet={getPreviewSrcSet(file)}
-        loading="eager"
-        enabled={preview.enabled}
-        onLoad={preview.onLoad}
-        onError={preview.onError}
-      />
+      {!paused && (
+        <Image
+          width={image.width}
+          height={image.height}
+          srcSet={getPreviewSrcSet(file)}
+          loading="eager"
+          enabled={preview.enabled}
+          onLoad={preview.onLoad}
+          onError={preview.onError}
+        />
+      )}
     </div>
   );
 };

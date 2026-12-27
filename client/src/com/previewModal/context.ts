@@ -57,3 +57,10 @@ export const usePreviewModalContextX = (): PreviewModalApi =>
     useContext(PreviewModalContext),
     "usePreviewModalContextX must be used inside PreviewModalProvider",
   );
+
+/** Apart from {@link PreviewModalContext}, whose value never changes. */
+export const PreviewModalOpenContext = createContext(false);
+
+/** Whether the preview modal is on screen, covering the page. */
+export const useIsPreviewModalOpen = (): boolean =>
+  useContext(PreviewModalOpenContext);

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
-import { PreviewModalContext } from "./context";
+import { PreviewModalContext, PreviewModalOpenContext } from "./context";
 import { getUnsupportedImageMimes } from "./formats/imageFormatSupport";
 import { PreviewModal } from "./PreviewModal";
 import { usePreviewSession } from "./usePreviewSession";
@@ -22,7 +22,9 @@ export const PreviewModalProvider = ({
 
   return (
     <PreviewModalContext.Provider value={api}>
-      {children}
+      <PreviewModalOpenContext.Provider value={session != null}>
+        {children}
+      </PreviewModalOpenContext.Provider>
       {session && (
         <PreviewModal
           session={session}

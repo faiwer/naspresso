@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react";
 
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import type { PreviewSource } from "./pickPreviewSource";
+import { SETTLE_MS } from "./swipe/gesture";
 
 type PreviewImagesArgs = {
   /** The desired image to show. The best for the current conditions. */
@@ -14,6 +15,8 @@ type PreviewImagesArgs = {
   rememberedSources: Map<string, PreviewSource>;
   /** The key in the remembered sources. */
   entryName: string;
+  /** `performance.now()` of the last gesture or animation step. */
+  lastMotionAt: { current: number };
   /** Report when the image is paintable. */
   onLoad?: () => void;
 };
@@ -24,6 +27,7 @@ export const usePreviewImages = ({
   canUpgrade,
   rememberedSources,
   entryName,
+  lastMotionAt,
   onLoad,
 }: PreviewImagesArgs) => {
   const [images, setImages] = useState<Images>({
@@ -93,7 +97,12 @@ export const usePreviewImages = ({
     }
   }, [enabled, hasVisible, onLoad]);
 
-  const onDecoded = (url: string) => {
+  const onDecoded = async (url: string) => {
+    // Replacing a shown image might drop frames, so don't do it in motion.
+    if (hasVisible) {
+      await waitForQuiet(lastMotionAt);
+    }
+
     setImages((current) =>
       current.selected?.url === url && current.visible?.url !== url
         ? { ...current, visible: current.selected, restoring: false }
@@ -131,6 +140,22 @@ export const usePreviewImages = ({
     onDecoded,
     onFailed,
   };
+};
+
+/**
+ * How long the preview must stay still before a shown image is replaced. A
+ * settle animation counts as motion only at its start, so this outlasts it.
+ */
+export const QUIET_MS = SETTLE_MS + 100;
+
+const waitForQuiet = async (lastMotionAt: { current: number }) => {
+  const getRemaining = () =>
+    lastMotionAt.current + QUIET_MS - performance.now();
+
+  // The preview might move again during the wait.
+  for (let left = getRemaining(); left > 0; left = getRemaining()) {
+    await new Promise((resolve) => setTimeout(resolve, left));
+  }
 };
 
 type Images = {

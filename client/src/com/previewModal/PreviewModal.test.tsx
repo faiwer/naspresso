@@ -9,12 +9,13 @@ import {
 import { act } from "react/testing";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import type { StorageFile } from "../../api/storage.io";
+import type { Hdr, StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import { AUTO_FULLSCREEN_KEY } from "./autoFullscreen";
 import type { PreviewSession } from "./context";
 import { PreviewModal } from "./PreviewModal";
+import { QUIET_MS } from "./usePreviewImages";
 
 import controlsStyles from "./controls/PreviewControls.module.css";
 import frameStyles from "./PreviewFrame.module.css";
@@ -104,6 +105,7 @@ vi.mock("antd", () => ({
 
 describe("PreviewModal", () => {
   it("starts upgrades during a pinch and promotes the decoded node without remounting", async () => {
+    installFakeClock();
     const modal = await mount(true, true);
     const first = getImageBySize(modal.center(), 1024);
     await loadImage(first);
@@ -137,10 +139,38 @@ describe("PreviewModal", () => {
     await modal.centerFrame.move(2, 250);
     expect(getImageBySize(modal.center(), 2048)).toBe(largest);
     await loadImage(largest);
+    await waitForQuiet();
     expect(modal.center().querySelectorAll("img")).toHaveLength(1);
     expect(modal.center().querySelector("img")).toBe(largest);
     expect(largest.getAttribute("aria-hidden")).toBe("false");
     expect(largest.classList.contains(frameStyles.pendingImage)).toBe(false);
+  });
+
+  it("holds a decoded upgrade until the preview stops moving", async () => {
+    installFakeClock();
+    const modal = await mount(true, true);
+    const first = getImageBySize(modal.center(), 1024);
+    await loadImage(first);
+
+    // The upgrade decodes in the middle of a pinch, so it must stay hidden.
+    await modal.centerFrame.down(1, 150);
+    await modal.centerFrame.down(2, 250);
+    await modal.centerFrame.move(2, 300);
+    const upgrade = getImageBySize(modal.center(), 1536);
+    await loadImage(upgrade);
+    expect(upgrade.getAttribute("aria-hidden")).toBe("true");
+
+    // Another move just before the wait ends must restart it in full.
+    await wait(QUIET_MS - 1);
+    await modal.centerFrame.move(2, 301);
+    await wait(QUIET_MS - 1);
+    expect(upgrade.getAttribute("aria-hidden")).toBe("true");
+    expect(first.getAttribute("aria-hidden")).toBe("false");
+
+    // Resting fingers let the upgrade in without lifting them.
+    await wait(1);
+    expect(upgrade.getAttribute("aria-hidden")).toBe("false");
+    expect(first.isConnected).toBe(false);
   });
 
   it("reacts to DPR alone without retrying a failed tier or downgrading", async () => {
@@ -195,6 +225,37 @@ describe("PreviewModal", () => {
     const upgrade = getImageBySize(modal.center(), 2048);
     await act(() => void upgrade.dispatchEvent(new Event("error")));
     expect(skeleton()).toBeNull(); // A smaller image is shown
+  });
+
+  it("keeps an HDR pixel in the frames of HDR photos only", async () => {
+    const modal = await mount(true, true);
+    const pixel = () =>
+      modal.center().querySelector(`.${frameStyles.hdrPixel}`);
+    const setHdr = (hdr: Hdr) =>
+      modal.updateSession(({ files }) => ({
+        files: files.map((file) => ({
+          ...file,
+          image: { ...nullthrows(file.image), hdr },
+        })),
+      }));
+
+    // Photos without confirmed HDR data must not switch the display to HDR.
+    for (const hdr of ["none", "fake", "unknown"] as const) {
+      await setHdr(hdr);
+      expect(pixel()).toBeNull();
+    }
+
+    // Every real HDR kind has the pixel while its photo is still loading.
+    for (const hdr of ["pq", "hlg", "gain_map"] as const) {
+      await setHdr(hdr);
+      expect(pixel()).not.toBeNull();
+    }
+
+    // The same pixel outlives the skeleton, so HDR holds until the photo paints.
+    const loading = pixel();
+    await loadImage(getImageBySize(modal.center(), 1024));
+    expect(modal.center().querySelector(`.${frameStyles.skeleton}`)).toBeNull();
+    expect(pixel()).toBe(loading);
   });
 
   it("keeps loaded neighbors mounted and remembers only successful sources across remounts", async () => {
@@ -937,6 +998,25 @@ const loadImage = (image: HTMLImageElement) => {
   image.decode = async () => {};
   return act(() => void image.dispatchEvent(new Event("load")));
 };
+
+/** Call it before `mount`, so motion and timers share the same clock. */
+const installFakeClock = () => {
+  const realSetTimeout = globalThis.setTimeout;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  onTestFinished(() => void vi.useRealTimers());
+
+  // @faiwer/react runs effects in a zero timeout, and `act` would wait for it forever.
+  const fakeSetTimeout = globalThis.setTimeout;
+  vi.stubGlobal("setTimeout", (callback: () => void, delay = 0) =>
+    (delay > 0 ? fakeSetTimeout : realSetTimeout)(callback, delay),
+  );
+};
+
+/** Advances the clock of {@link installFakeClock}. */
+const wait = (ms: number) =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+const waitForQuiet = () => wait(QUIET_MS);
 
 type PagingOptions = {
   names?: string[];

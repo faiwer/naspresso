@@ -1,0 +1,66 @@
+import { createRoot, useState } from "react";
+import { act } from "react/testing";
+import { expect, it, onTestFinished, vi } from "vitest";
+
+import { nullthrows } from "../../../core/helpers/nullthrows";
+import { PreviewModalOpenContext } from "../../previewModal/context";
+import { ImagePreview as MasonryPreview } from "../masonry/ImagePreview";
+import { PreviewQueue } from "../queue/PreviewQueue";
+import { PreviewQueueProvider } from "../queue/usePreviewQueue";
+import { ImagePreview as ThumbnailPreview } from "./ImagePreview";
+
+it("drops gallery images while the preview modal is open", async () => {
+  // Both view modes show their cached previews.
+  const gallery = await mount();
+  expect(gallery.images()).toHaveLength(2);
+
+  // The modal covers the gallery, so its images only cost memory.
+  await gallery.toggleModal();
+  expect(gallery.images()).toHaveLength(0);
+
+  // Closing the modal brings them back.
+  await gallery.toggleModal();
+  expect(gallery.images()).toHaveLength(2);
+});
+
+const mount = async () => {
+  HTMLImageElement.prototype.decode = vi.fn(() => Promise.resolve());
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const queue = new PreviewQueue(host);
+
+  onTestFinished(async () => {
+    await act(() => root.unmount());
+    host.remove();
+  });
+
+  // A second `root.render` would remount the tree and lose its state.
+  const Gallery = () => {
+    const [open, setOpen] = useState(false);
+    return (
+      <PreviewModalOpenContext.Provider value={open}>
+        <PreviewQueueProvider queue={queue}>
+          <div>
+            <button onClick={() => setOpen(!open)} />
+            <MasonryPreview {...preview} file="/masonry.jpg" alt="" />
+            <ThumbnailPreview {...preview} file="/thumbnail.jpg" />
+          </div>
+        </PreviewQueueProvider>
+      </PreviewModalOpenContext.Provider>
+    );
+  };
+  await act(() => root.render(<Gallery />));
+
+  return {
+    toggleModal: () =>
+      act(() => nullthrows(host.querySelector("button")).click()),
+    images: () => host.querySelectorAll("img"),
+  };
+};
+
+const preview = {
+  image: { width: 800, height: 800, hdr: "none" as const, animated: false },
+  index: 0,
+  hasPreview: true,
+};
