@@ -15,6 +15,9 @@ type HdrPixelProps = {
  * there is none. Swiping between HDR photos shows a skeleton until the next one
  * is painted, so the brightness could jump HDR → SDR → HDR. This pixel is meant
  * to keep HDR content on screen during that gap. The loaded photo covers it.
+ *
+ * The PNG is BT.2020 PQ: the skeleton gradient's mid-animation color in the
+ * top left corner, scaled in linear light to a 1000-nit brightest channel.
  */
 export const HdrPixel = ({ file }: HdrPixelProps) =>
   isHdr[nullthrows(file.image).hdr] ? (

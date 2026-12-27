@@ -43,10 +43,10 @@
 /* Must really be painted: hiding it would let the display leave HDR mode. */
 .hdrPixel {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
-  margin: auto;
   pointer-events: none;
 }
 
