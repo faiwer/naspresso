@@ -13,9 +13,9 @@
 .center {
   left: 50%;
   transform: translate(-50%, -50%);
-  /* Should speed up any animations and eliminate the rendering artifacts.
-     Like this one: https://issues.chromium.org/issues/572302943 */
-  will-change: transform;
+  /* Never put here will-change: transform. Why? The browser stops taking into
+     account the intrinsic size of the image of the scaled (transform: scale)
+     node. Thus we get a very blurry image. */
 }
 
 .right {
