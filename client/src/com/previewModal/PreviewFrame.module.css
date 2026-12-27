@@ -32,10 +32,22 @@
 }
 
 .image {
+  /* Paints the photo over .hdrPixel. */
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
   -webkit-user-drag: none;
+}
+
+/* Must really be painted: hiding it would let the display leave HDR mode. */
+.hdrPixel {
+  position: absolute;
+  inset: 0;
+  width: 1px;
+  height: 1px;
+  margin: auto;
+  pointer-events: none;
 }
 
 .skeleton {

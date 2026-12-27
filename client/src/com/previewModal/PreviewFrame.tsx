@@ -4,6 +4,7 @@ import type { CSSProperties, RefObject } from "react";
 import type { StorageFile } from "../../api/storage.io";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import type { FrameSide } from "./frameEnabled";
+import { HdrPixel } from "./HdrPixel";
 import { pickPreviewSource, type PreviewSource } from "./pickPreviewSource";
 import type { CssPixels } from "./pixels";
 import { PreviewImage } from "./PreviewImage";
@@ -114,6 +115,7 @@ export const PreviewFrame = ({
           aria-label={failed ? `Failed to load ${file.name}` : undefined}
         />
       )}
+      <HdrPixel file={file} />
       {[visible, pending].map((source) =>
         source == null ? null : (
           <PreviewImage
