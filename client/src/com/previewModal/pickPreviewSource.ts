@@ -3,6 +3,7 @@ import { getEntryFileUrl, getOriginalEntryName } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { joinPath } from "../../core/helpers/path";
+import { shouldUseHdrCanvas } from "./hdrImage/shouldUseHdrCanvas";
 import {
   asDevicePixels,
   asImagePixels,
@@ -55,6 +56,7 @@ export const pickPreviewSource = ({
         return {
           url: getPreviewUrl(path, size),
           edge: asImagePixels(Math.min(size, longest)),
+          renderer: "img",
         };
       }
     }
@@ -64,6 +66,7 @@ export const pickPreviewSource = ({
   return {
     url: getEntryFileUrl(segments, file, file.originalName != null /* npe */),
     edge: longest,
+    renderer: shouldUseHdrCanvas(file) ? "hdrCanvas" : "img",
   };
 };
 
@@ -71,6 +74,8 @@ export type PreviewSource = {
   url: string;
   /** The longest side of this source image. */
   edge: ImagePixels;
+  /** What draws it: a plain `<img>` or `HdrImage`. */
+  renderer: "img" | "hdrCanvas";
 };
 
 const MAX_PREVIEW_SIZE = 2880;

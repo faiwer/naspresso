@@ -34,6 +34,20 @@ describe("usePreviewImages", () => {
     await frame.change(large);
     expect(frame.view()).toEqual({ visible: small, pending: large });
   });
+
+  it("doesn't remember a canvas", async () => {
+    const small = source(1024);
+    const canvas = canvasSource(8160);
+    const frame = await mountCenter(small);
+    await frame.decode();
+
+    await frame.change(canvas);
+    await frame.decode();
+    expect(frame.view()).toEqual({ visible: canvas, pending: null });
+
+    // Only the preview is safe to restore in a side frame later.
+    expect(frame.rememberedSources.get("photo.jpg")).toEqual(small);
+  });
 });
 
 type View = {
@@ -120,17 +134,18 @@ const mount = async (desired: PreviewSource) => {
 
 type CenterProps = {
   initial: PreviewSource;
+  rememberedSources: Map<string, PreviewSource>;
   onChange: (change: (desired: PreviewSource) => void) => void;
 };
 
 /** A center frame. `desired` starts fitted and then grows. */
-const Center = ({ initial, onChange }: CenterProps) => {
+const Center = ({ initial, rememberedSources, onChange }: CenterProps) => {
   const [desired, setDesired] = useState(initial);
   const images = usePreviewImages({
     desired,
     enabled: true,
     canUpgrade: true,
-    rememberedSources: new Map(),
+    rememberedSources,
     entryName: "photo.jpg",
     lastMotionAt: { current: -Infinity },
   });
@@ -155,6 +170,7 @@ const Center = ({ initial, onChange }: CenterProps) => {
 };
 
 const mountCenter = async (initial: PreviewSource) => {
+  const rememberedSources = new Map<string, PreviewSource>();
   let change = (_desired: PreviewSource): void => {
     throw new Error("probe is not mounted");
   };
@@ -174,6 +190,7 @@ const mountCenter = async (initial: PreviewSource) => {
     root.render(
       <Center
         initial={initial}
+        rememberedSources={rememberedSources}
         onChange={(next) => {
           change = next;
         }}
@@ -182,6 +199,7 @@ const mountCenter = async (initial: PreviewSource) => {
   });
 
   return {
+    rememberedSources,
     change: (desired: PreviewSource) => act(() => change(desired)),
     view: (): View => ({
       visible: read(host, "visible"),
@@ -209,4 +227,10 @@ const read = (host: HTMLElement, key: keyof View): PreviewSource | null => {
 const source = (edge: number): PreviewSource => ({
   url: `/preview/${edge}`,
   edge: asImagePixels(edge),
+  renderer: "img",
+});
+
+const canvasSource = (edge: number): PreviewSource => ({
+  ...source(edge),
+  renderer: "hdrCanvas",
 });

@@ -5,6 +5,8 @@ import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import { useIsUnmounted } from "../../core/hooks/useIsUnmounted";
 import type { FrameSide } from "./frameEnabled";
+import type { ImageHandle } from "./hdrImage/createImageHandle";
+import { HdrImage } from "./hdrImage/HdrImage";
 import type { PreviewSource } from "./pickPreviewSource";
 import { describePreviewSource, type PreviewTrace } from "./previewTrace";
 
@@ -36,13 +38,14 @@ export const PreviewImage = ({
   onFailed,
 }: PreviewImageProps) => {
   const src = source.url;
-  const imageRef = useRef<HTMLImageElement>(null);
+  const Img = source.renderer === "hdrCanvas" ? HdrImage : "img";
+  const imageRef = useRef<ImageHandle>(null);
   const decoding = useRef(false);
   const isUnmounted = useIsUnmounted();
   const outcomeRef = useRef<"pending" | "decoded" | "failed">("pending");
   const slotRef = useSlotRef({ imageId, side, source });
 
-  const onLoad = async (image: HTMLImageElement) => {
+  const onLoad = async (image: ImageHandle) => {
     // onLoad can be called twice (from the effect and from <img/>.onLoad)
     if (decoding.current) return;
     decoding.current = true;
@@ -97,8 +100,10 @@ export const PreviewImage = ({
   }, []);
 
   return (
-    <img
-      ref={imageRef}
+    <Img
+      ref={(image: ImageHandle | null) => {
+        imageRef.current = image;
+      }}
       className={clsx(styles.image, !visible && styles.pendingImage)}
       alt={visible ? name : ""}
       aria-hidden={!visible}
@@ -143,7 +148,7 @@ const useSlotRef = (slot: Slot) => {
   return slotRef;
 };
 
-const describeImage = (image: HTMLImageElement, slotRef: { current: Slot }) => {
+const describeImage = (image: ImageHandle, slotRef: { current: Slot }) => {
   const { imageId, side, source } = slotRef.current;
   return {
     imageId,

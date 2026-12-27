@@ -18,6 +18,7 @@ describe("pickPreviewSource", () => {
     expect(pick(3300).edge).toBe(2880);
     expect(pick(3840)).toEqual({
       edge: 4000,
+      renderer: "img",
       url: "/api/storage/file/photo.jpg",
     });
     expect(pick(1800, 1, 1, { ...file, image: image(1800) }).edge).toBe(1800);
@@ -54,6 +55,7 @@ describe("pickPreviewSource", () => {
     const source = { ...file, image: image(800), originalName: "photo.npe" };
     expect(pick(800, 1, 1, source, false)).toEqual({
       edge: 800,
+      renderer: "img",
       url: "/api/media/preview/1024/photo.npe",
     });
   });
@@ -62,6 +64,7 @@ describe("pickPreviewSource", () => {
     expect(pick(1000, 1, 1, file, false).edge).toBe(1024);
     expect(pick(2000, 2, 1, file, false)).toEqual({
       edge: 2880,
+      renderer: "img",
       url: "/api/media/preview/2880/photo.jpg",
     });
     expect(pick(1100, 1, 1, { ...file, image: image(1100) }, false).edge).toBe(

@@ -83,6 +83,8 @@ export const usePreviewImages = ({
   useAsyncLayoutEffect(() => {
     if (
       visible &&
+      // Restoring a canvas means decoding and drawing the whole huge photo again.
+      visible.renderer !== "hdrCanvas" &&
       visible.edge > (rememberedSources.get(entryName)?.edge ?? -1)
     ) {
       rememberedSources.set(entryName, visible);

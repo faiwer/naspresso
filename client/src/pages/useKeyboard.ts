@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router";
 
-import { isMac } from "../core/helpers/browser";
+import { IS_MAC } from "../core/helpers/browser";
 import { formatKeyChord, isTypingTarget } from "../core/helpers/keyboard";
 import { useAsyncEffect } from "../core/hooks/useAsyncEffect";
 import { routes } from "../core/routes";
@@ -20,7 +20,7 @@ export const useKeyboard = ({ segments }: KeyboardArgs) => {
 
         const chord = formatKeyChord(event);
         const matches =
-          chord === "Backspace" || (isMac && chord === "cmd-ArrowUp");
+          chord === "Backspace" || (IS_MAC && chord === "cmd-ArrowUp");
         if (!matches || segments.length === 0) return;
 
         event.preventDefault();

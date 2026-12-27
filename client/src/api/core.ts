@@ -38,6 +38,19 @@ export const apiPostVoid = async (
   await fetchOk(path, { ...options, method: "POST", body });
 };
 
+/** GET a file by a URL from {@link buildApiUrl}. */
+export const fetchBlob = async (
+  url: string,
+  options: Pick<FetchOptions, "signal" | "cache"> = {},
+): Promise<Blob> => {
+  const response = await fetchUrlOk(url, options);
+  try {
+    return await response.blob();
+  } catch (cause) {
+    throw toNetworkError(cause, `GET ${url}`);
+  }
+};
+
 /** Absolute URL of an API endpoint, for places that load it themselves (`<a href>`, `<img src>`). */
 export const buildApiUrl = (path: string, query?: ApiQuery): string =>
   API_ROOT + buildPath(path, query);
@@ -106,14 +119,17 @@ type JsonBody = Record<string, string | number | boolean | null>;
 interface FetchOptions extends ApiRequestOptions {
   method?: "GET" | "POST";
   body?: JsonBody;
+  cache?: RequestCache;
 }
 
-const fetchOk = async (
-  path: string,
-  options: FetchOptions,
+const fetchOk = (path: string, options: FetchOptions): Promise<Response> =>
+  fetchUrlOk(buildApiUrl(path, options.query), options);
+
+const fetchUrlOk = async (
+  url: string,
+  options: Omit<FetchOptions, "query">,
 ): Promise<Response> => {
   const method = options.method ?? "GET";
-  const url = buildApiUrl(path, options.query);
   if (import.meta.env.DEV) {
     // Local responses are instant; this surfaces loading states and races.
     const delay = Math.random() * DEV_DELAY_MAX_MS;
@@ -125,6 +141,7 @@ const fetchOk = async (
     response = await fetch(url, {
       method,
       signal: options.signal,
+      cache: options.cache,
       headers: options.body
         ? { "content-type": "application/json" }
         : undefined,
@@ -133,11 +150,7 @@ const fetchOk = async (
         : undefined,
     });
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === "AbortError") {
-      throw cause;
-    }
-
-    throw new NetworkError(`${method} ${url} failed`, { cause });
+    throw toNetworkError(cause, `${method} ${url}`);
   }
 
   if (!response.ok) {
@@ -145,6 +158,12 @@ const fetchOk = async (
   }
   return response;
 };
+
+/** Aborts stay as they are, so callers can tell them from failures. */
+const toNetworkError = (cause: unknown, request: string): unknown =>
+  cause instanceof DOMException && cause.name === "AbortError"
+    ? cause
+    : new NetworkError(`${request} failed`, { cause });
 
 const buildPath = (path: string, query: ApiQuery | undefined): string => {
   if (!query) {
