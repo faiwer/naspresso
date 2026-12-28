@@ -9,7 +9,7 @@ import {
 import { act } from "react/testing";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import type { Hdr, StorageFile } from "../../api/storage.io";
+import type { Geo, Hdr, StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
 import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import { AUTO_FULLSCREEN_KEY } from "./autoFullscreen";
@@ -888,6 +888,49 @@ describe("PreviewModal actions", () => {
     expect(
       modal.menuItem("Information panel").querySelector("kbd")?.textContent,
     ).toBe("I");
+  });
+
+  it("links to a map only for a photo with a known position", async () => {
+    const positions: Record<string, Geo> = {
+      "a.jpg": { lat: -33.85678, lng: 151.2153 },
+      "b.jpg": "none",
+      "c.jpg": "unknown",
+    };
+    const modal = await mount(false, false, {
+      names: Object.keys(positions),
+      initialPos: 0,
+    });
+    await modal.updateSession(({ files }) => ({
+      files: files.map((file) => ({
+        ...file,
+        image: {
+          ...nullthrows(file.image),
+          geo: nullthrows(positions[file.name]),
+        },
+      })),
+    }));
+    const panel = () =>
+      nullthrows(
+        modal.dialog.querySelector('section[aria-label="Image information"]'),
+      );
+    await act(() => modal.actions().click());
+    await act(() => modal.menuItem("Information panel").click());
+
+    // The link opens the position in a new tab, and the panel does not print it.
+    const link = nullthrows(panel().querySelector("a"));
+    expect(link.href).toBe(
+      "https://www.google.com/maps/search/?api=1&query=-33.85678,151.2153",
+    );
+    expect(link.target).toBe("_blank");
+    expect(panel().textContent).not.toContain("33.85678");
+
+    // Without a position there is nothing to link to, so the row is gone.
+    for (const name of ["b.jpg", "c.jpg"]) {
+      await modal.navigate("ArrowRight");
+      expect(modal.picture()).toBe(name);
+      expect(panel().querySelector("a")).toBeNull();
+      expect(panel().textContent).not.toContain("Location");
+    }
   });
 
   it("explains a fake HDR image inside the dialog", async () => {

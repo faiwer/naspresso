@@ -3,6 +3,7 @@ import { Tooltip } from "antd";
 
 import type { Hdr, StorageFile } from "../../../api/storage.io";
 import { formatFileSize } from "../../../core/helpers/fileSize";
+import { getGoogleMapsUrl } from "../../../core/helpers/geo";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { getExtension } from "../../../core/helpers/path";
 
@@ -53,6 +54,21 @@ export const PreviewInformation = ({
         <dd>{extension ? `${mime} · ${extension}` : mime}</dd>
         <dt>File size</dt>
         <dd>{formatFileSize(size)}</dd>
+        {typeof image.geo === "object" && (
+          <>
+            <dt>Location</dt>
+            <dd>
+              <a
+                className={styles.link}
+                href={getGoogleMapsUrl(image.geo)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open in Google Maps
+              </a>
+            </dd>
+          </>
+        )}
       </dl>
     </section>
   );

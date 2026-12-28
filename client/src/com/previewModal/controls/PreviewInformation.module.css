@@ -47,6 +47,12 @@
   }
 }
 
+.link {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .filename {
   overflow: hidden;
   text-overflow: ellipsis;

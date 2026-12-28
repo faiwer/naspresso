@@ -89,6 +89,7 @@ export const StorageListPageIo = z.object({
 
 export type Hdr = z.infer<typeof HdrIo>;
 export type Geo = z.infer<typeof GeoIo>;
+export type GeoPoint = Exclude<Geo, string>;
 export type ImageMetadata = z.infer<typeof ImageMetadataIo>;
 export type StorageDir = z.infer<typeof StorageDirIo>;
 export type StorageFile = z.infer<typeof StorageFileIo>;
