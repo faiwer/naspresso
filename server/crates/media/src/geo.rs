@@ -3,6 +3,8 @@
 
 use serde::Serialize;
 
+use crate::country::find_country;
+
 const MAX_STEP: u32 = (1 << 24) - 1;
 const LATITUDE_SPAN: f64 = 180.;
 const LONGITUDE_SPAN: f64 = 360.;
@@ -84,13 +86,16 @@ impl GeoPoint {
 struct Degrees {
     lat: f64,
     lng: f64,
+    country: Option<&'static str>,
 }
 
 impl From<GeoPoint> for Degrees {
     fn from(point: GeoPoint) -> Self {
+        let (lat, lng) = (point.latitude(), point.longitude());
         Self {
-            lat: point.latitude(),
-            lng: point.longitude(),
+            lat,
+            lng,
+            country: find_country(lat, lng),
         }
     }
 }

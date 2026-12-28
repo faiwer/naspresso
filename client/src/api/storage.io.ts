@@ -38,7 +38,12 @@ export const HdrIo = z.enum([
  */
 export const GeoIo = z.union([
   z.enum(["none", "unknown"]),
-  z.object({ lat: z.number(), lng: z.number() }),
+  z.object({
+    lat: z.number(),
+    lng: z.number(),
+    /** Two-letter code, or `null` outside any country, e.g. far out at sea. */
+    country: z.string().nullable(),
+  }),
 ]);
 
 /** From the image's headers. Pixels, upright: the orientation is applied. */

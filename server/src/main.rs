@@ -32,6 +32,7 @@ async fn serve() -> anyhow::Result<()> {
     let config = Config::from_env().context("loading config from environment")?;
 
     telemetry::init();
+    media::preload_countries();
 
     let (host, port) = (config.host.as_str(), config.port);
     let listener = TcpListener::bind((host, port))

@@ -1,9 +1,9 @@
 import { CloseOutlined, QuestionCircleOutlined } from "@ant-design/icons";
 import { Tooltip } from "antd";
 
-import type { Hdr, StorageFile } from "../../../api/storage.io";
+import type { GeoPoint, Hdr, StorageFile } from "../../../api/storage.io";
 import { formatFileSize } from "../../../core/helpers/fileSize";
-import { getGoogleMapsUrl } from "../../../core/helpers/geo";
+import { formatCountry, getGoogleMapsUrl } from "../../../core/helpers/geo";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { getExtension } from "../../../core/helpers/path";
 
@@ -58,19 +58,37 @@ export const PreviewInformation = ({
           <>
             <dt>Location</dt>
             <dd>
-              <a
-                className={styles.link}
-                href={getGoogleMapsUrl(image.geo)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in Google Maps
-              </a>
+              <MapLink point={image.geo} />
             </dd>
           </>
         )}
       </dl>
     </section>
+  );
+};
+
+type MapLinkProps = {
+  point: GeoPoint;
+};
+
+const MapLink = ({ point }: MapLinkProps) => {
+  const country = point.country ? formatCountry(point.country) : null;
+  return (
+    <a
+      className={styles.link}
+      href={getGoogleMapsUrl(point)}
+      target="_blank"
+      rel="noreferrer"
+      title={country ? "Borders © OpenStreetMap contributors" : undefined}
+    >
+      {country ? (
+        <>
+          <span aria-hidden>{country.flag}</span> {country.name}
+        </>
+      ) : (
+        "Open in Google Maps"
+      )}
+    </a>
   );
 };
 

@@ -116,7 +116,7 @@ mod tests {
             .into_body();
         let json = to_bytes(body, 1024).await.unwrap();
         let expected = format!(
-            r#"["none","unknown",{{"lat":{},"lng":{}}}]"#,
+            r#"["none","unknown",{{"lat":{},"lng":{},"country":"AU"}}]"#,
             point.latitude(),
             point.longitude(),
         );

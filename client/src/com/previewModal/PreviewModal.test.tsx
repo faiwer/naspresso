@@ -892,7 +892,8 @@ describe("PreviewModal actions", () => {
 
   it("links to a map only for a photo with a known position", async () => {
     const positions: Record<string, Geo> = {
-      "a.jpg": { lat: -33.85678, lng: 151.2153 },
+      "a.jpg": { lat: 18.47068, lng: -66.12185, country: "PR" },
+      "sea.jpg": { lat: 30, lng: -40, country: null },
       "b.jpg": "none",
       "c.jpg": "unknown",
     };
@@ -916,13 +917,21 @@ describe("PreviewModal actions", () => {
     await act(() => modal.actions().click());
     await act(() => modal.menuItem("Information panel").click());
 
-    // The link opens the position in a new tab, and the panel does not print it.
-    const link = nullthrows(panel().querySelector("a"));
-    expect(link.href).toBe(
-      "https://www.google.com/maps/search/?api=1&query=-33.85678,151.2153",
+    const link = () => nullthrows(panel().querySelector("a"));
+
+    // The country links to the position in a new tab, and the panel does not
+    // print the coordinates.
+    expect(link().textContent).toBe("🇵🇷 Puerto Rico");
+    expect(link().href).toBe(
+      "https://www.google.com/maps/search/?api=1&query=18.47068,-66.12185",
     );
-    expect(link.target).toBe("_blank");
-    expect(panel().textContent).not.toContain("33.85678");
+    expect(link().target).toBe("_blank");
+    expect(panel().textContent).not.toContain("18.47068");
+
+    // Outside any country the map is still reachable.
+    await modal.navigate("ArrowRight");
+    expect(modal.picture()).toBe("sea.jpg");
+    expect(link().textContent).toBe("Open in Google Maps");
 
     // Without a position there is nothing to link to, so the row is gone.
     for (const name of ["b.jpg", "c.jpg"]) {

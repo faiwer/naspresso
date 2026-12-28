@@ -34,3 +34,7 @@ Whole-project checks also run on demand, since partially staged commits may not 
 - `npm run clippy` — `cargo clippy -D warnings` for the server
 
 Run all hooks on the whole repo with `npm run lint`.
+
+## Credits
+
+Country borders are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/). They come with the [`country-boundaries`](https://crates.io/crates/country-boundaries) crate.

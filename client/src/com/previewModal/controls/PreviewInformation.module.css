@@ -49,8 +49,14 @@
 
 .link {
   color: inherit;
-  text-decoration: underline;
+  text-decoration: none;
   cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    color: inherit;
+    text-decoration: underline;
+  }
 }
 
 .filename {
