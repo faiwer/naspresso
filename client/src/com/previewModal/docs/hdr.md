@@ -12,7 +12,7 @@ Measured in December 2026 on a Pixel 8 Pro (Android 17) with Chrome Canary 162 a
 Terms used below:
 
 - **HDR/SDR ratio**, or headroom: how much brighter than SDR white the display can go right now. Android changes it with the screen brightness. On the Pixel it is 4.93 (2.3 stops) at usual brightness and 1 when the display is not in HDR mode.
-- **Gain-map photo**: a JPEG holding an SDR picture plus a second picture (the gain map) that says how much brighter each pixel is in HDR. Ultra HDR photos from a Pixel are of this kind.
+- **Gain-map photo**: a file holding an SDR picture plus a second picture (the gain map) that says how much brighter each pixel is in HDR. Ultra HDR JPEGs from a Pixel are of this kind, and so are the server's AVIF previews of them.
 
 ## Chrome Stable 159 loses HDR
 
@@ -35,8 +35,8 @@ Terms used below:
 - **Problem.** Every time the HDR/SDR ratio changes, Chrome decodes every painted gain-map `<img>` again, once per step of the change. With a steady ratio there are no decodes.
 - **What triggers it.** Any change of screen brightness: the slider, or adaptive brightness following the room light. In all three hand-held traces the light reading fell 4–5 s after a rotation and the screen dimmed. Why it fell (a hand over the sensor, the new angle) was not measured.
 - **What the user sees.** The decodes run on a raster thread, not on the main thread. But the main thread waits for the commits behind them, and touch events are barely delivered.
-  - Canary 162, two 1152×2048 previews as neighbours: 27 decodes in a row over 4.3 s, still running when the trace ended. A swipe made in that time delivered 2 `pointermove` events.
-  - Stable 159, three 1024×576 previews: 25–32 decodes per brightness change, and the main thread blocked for 600–700 ms out of 4 s.
+  - Canary 162, two 1152×2048 AVIF previews as neighbours: 27 decodes in a row over 4.3 s, still running when the trace ended. A swipe made in that time delivered 2 `pointermove` events.
+  - Stable 159, three 1024×576 AVIF previews: 25–32 decodes longer than 20 ms per brightness change, and the main thread blocked for 600–700 ms out of 4 s. The HDR pixel PNG was decoded again on every step too.
 - **Cause in Chromium.** Android reports every ratio change and Chrome forwards each one with no throttling. The ratio is built into the HDR output colour space, and the decode cache rejects a cached image when that colour space differs. Chromium's own comment calls that check "overly pessimistic". Reported as [issue 600808138](https://issues.chromium.org/issues/600808138). macOS had the same lag and got a throttle in 2024; Android has none.
 - **Doesn't work.**
   - Detecting or preventing the change. A page has no brightness API and no light sensor, and Screen Wake Lock only stops the idle dimming.
