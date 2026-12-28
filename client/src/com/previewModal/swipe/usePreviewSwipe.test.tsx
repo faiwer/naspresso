@@ -156,7 +156,13 @@ const mount = async (initialPos = 1) => {
     createdAt: null,
     modifiedAt: 0,
     hasPreview: true,
-    image: { width: 800, height: 800, hdr: "none", animated: false },
+    image: {
+      width: 800,
+      height: 800,
+      hdr: "none",
+      animated: false,
+      geo: "none",
+    },
   }));
   const isZoomedRef = { current: false };
   let current: ReturnType<typeof usePreviewSwipe>;

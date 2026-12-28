@@ -65,6 +65,7 @@ const image: ImageMetadata = {
   height: 800,
   hdr: "none",
   animated: false,
+  geo: "none",
 };
 
 const file: StorageFile = {

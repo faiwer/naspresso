@@ -63,6 +63,7 @@ const photo = (
     height: 8160,
     hdr: "gain_map",
     animated: false,
+    geo: "none",
     ...image,
   },
 });

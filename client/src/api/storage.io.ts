@@ -32,6 +32,15 @@ export const HdrIo = z.enum([
   "fake",
 ]);
 
+/**
+ * Where a photo was taken, from its EXIF. `unknown` means it has EXIF that is
+ * too costly to read in a listing. `lat` and `lng` are degrees.
+ */
+export const GeoIo = z.union([
+  z.enum(["none", "unknown"]),
+  z.object({ lat: z.number(), lng: z.number() }),
+]);
+
 /** From the image's headers. Pixels, upright: the orientation is applied. */
 export const ImageMetadataIo = z.object({
   width: z.number(),
@@ -39,6 +48,7 @@ export const ImageMetadataIo = z.object({
   hdr: HdrIo,
   /** Has frames to play; previews show the first. */
   animated: z.boolean(),
+  geo: GeoIo,
 });
 
 export const StorageFileIo = StorageEntryBaseIo.extend({
@@ -78,6 +88,7 @@ export const StorageListPageIo = z.object({
 });
 
 export type Hdr = z.infer<typeof HdrIo>;
+export type Geo = z.infer<typeof GeoIo>;
 export type ImageMetadata = z.infer<typeof ImageMetadataIo>;
 export type StorageDir = z.infer<typeof StorageDirIo>;
 export type StorageFile = z.infer<typeof StorageFileIo>;

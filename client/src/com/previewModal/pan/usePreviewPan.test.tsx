@@ -764,7 +764,7 @@ const mount = async (pixelRatio = 1) => {
     createdAt: null,
     modifiedAt: 0,
     hasPreview: true,
-    image: { ...natural, hdr: "none", animated: false },
+    image: { ...natural, hdr: "none", animated: false, geo: "none" },
   }));
   const cancelPendingSwipe = vi.fn(() => currentSwipe.cancelPending());
   let current: ReturnType<typeof usePreviewPan>;

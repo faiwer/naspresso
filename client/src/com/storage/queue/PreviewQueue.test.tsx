@@ -95,7 +95,13 @@ const rootFile = (filePath: string): StorageFile => ({
   createdAt: null,
   modifiedAt: 0,
   hasPreview: false,
-  image: { width: 80, height: 80, hdr: "none", animated: false },
+  image: {
+    width: 80,
+    height: 80,
+    hdr: "none",
+    animated: false,
+    geo: "none",
+  },
 });
 
 const Tile = ({ tile }: { tile: TileSpec }) => {

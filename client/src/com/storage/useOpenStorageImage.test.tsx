@@ -269,5 +269,11 @@ const image = (name: string): StorageFile => ({
   name: `${name}.jpg`,
   mime: "image/jpeg",
   hasPreview: true,
-  image: { width: 800, height: 800, hdr: "none", animated: false },
+  image: {
+    width: 800,
+    height: 800,
+    hdr: "none",
+    animated: false,
+    geo: "none",
+  },
 });

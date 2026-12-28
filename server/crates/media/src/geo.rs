@@ -12,11 +12,12 @@ const NONE: (u32, u32) = (0, 0);
 const UNKNOWN: (u32, u32) = (1, 1);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum Geo {
     None,
     /// The file has EXIF this probe can't read cheaply.
     Unknown,
+    #[serde(untagged)]
     At(GeoPoint),
 }
 
@@ -81,15 +82,15 @@ impl GeoPoint {
 /// [`GeoPoint`] on the wire.
 #[derive(Serialize)]
 struct Degrees {
-    latitude: f64,
-    longitude: f64,
+    lat: f64,
+    lng: f64,
 }
 
 impl From<GeoPoint> for Degrees {
     fn from(point: GeoPoint) -> Self {
         Self {
-            latitude: point.latitude(),
-            longitude: point.longitude(),
+            lat: point.latitude(),
+            lng: point.longitude(),
         }
     }
 }

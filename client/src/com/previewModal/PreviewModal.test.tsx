@@ -807,6 +807,7 @@ describe("PreviewModal actions", () => {
                 height: 900,
                 hdr: "gain_map",
                 animated: false,
+                geo: "none",
               },
             }
           : file,
@@ -897,7 +898,13 @@ describe("PreviewModal actions", () => {
     await modal.updateSession(({ files }) => ({
       files: files.map((file) => ({
         ...file,
-        image: { width: 800, height: 600, hdr: "fake", animated: false },
+        image: {
+          width: 800,
+          height: 600,
+          hdr: "fake",
+          animated: false,
+          geo: "none",
+        },
       })),
     }));
     const trigger = modal.actions();
@@ -1066,6 +1073,7 @@ const mount = async (
       height: large ? 4000 : 800,
       hdr: "none",
       animated: false,
+      geo: "none",
     },
   });
 
