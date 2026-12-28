@@ -28,9 +28,8 @@ type UsePanGestureArgs = {
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
   onZoomPanRelease: (velocity: Velocity | null) => void;
+  /** Freezes the spring or inertia at the values currently on screen. */
   stopAnimation: () => void;
-  /** True while the zoom-pan spring is running, which blocks new touches. */
-  isSpringing: () => boolean;
   maxScale: FitRelativeScale;
   fitted: CssPixelSize;
   viewport: CssPixelSize & { element: HTMLElement };
@@ -48,7 +47,6 @@ export const usePanGesture = ({
   setZoomPan,
   onZoomPanRelease,
   stopAnimation,
-  isSpringing,
   maxScale,
   fitted,
   viewport,
@@ -66,8 +64,7 @@ export const usePanGesture = ({
 
   /** Catches pointer down events and starts the appropriate gesture when needed. */
   const onPointerDown = (event: PointerEvent) => {
-    if (isSpringing() || swipeReleasing || event.pointerType !== "touch")
-      return;
+    if (swipeReleasing || event.pointerType !== "touch") return;
 
     // It's the 2nd finger. Enough to start a pinch gesture. If
     // `cancelPendingSwipe` returns `false`, the swipe gesture passed the drag
@@ -80,11 +77,12 @@ export const usePanGesture = ({
     if (count == null) return;
 
     if (count === 1) {
-      stopAnimation();
-      // One-finger pan is available only when zoomed in.
+      // One-finger pan is available only when zoomed in. Otherwise let the
+      // spring finish, or this finger would leave the picture stuck midway.
       if (zoomPanRef.current.scale <= 1) return;
 
       event.stopPropagation();
+      stopAnimation();
       gesture.current = startPanGesture(event, zoomPanRef.current.pan, false);
       trace?.start("pan", { scale: zoomPanRef.current.scale });
       return;
@@ -92,6 +90,7 @@ export const usePanGesture = ({
 
     // Pinch gesture.
     event.stopPropagation();
+    stopAnimation();
     const [first, second] = [...pointers.values()];
     gesture.current = startPinchGesture(zoomPanRef.current, first, second);
     trace?.end("pan", { event: "pinch-started" });

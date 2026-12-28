@@ -221,6 +221,78 @@ describe("usePreviewPan", () => {
   });
 });
 
+describe("interrupting the spring", () => {
+  const advance = () => act(() => void vi.advanceTimersToNextFrame());
+  /** Raw value after `frames` 16ms frames of the spring. */
+  const springAt = (from: number, to: number, frames: number) =>
+    from + (to - from) * (1 - (1 - (frames * 16) / SETTLE_MS) ** 2);
+
+  it("pans from where the finger caught the picture", async () => {
+    const frame = await mount();
+    await frame.panPastEdge();
+    await advance();
+    const caught = springAt(260, 200, 1);
+    frame.expectTransform(2, 200 + rubberBand(caught - 200, 400));
+
+    // The touch freezes the picture in place, still past the edge.
+    await frame.down(3, 200);
+    await advance();
+    frame.expectTransform(2, 200 + rubberBand(caught - 200, 400));
+
+    // The drag continues from the caught position without a jump.
+    await frame.move(3, 100);
+    frame.expectTransform(2, caught - 100);
+  });
+
+  // It checks that tapping the picture mid-spring doesn't leave it stuck past
+  // the edge. The touch stops the spring, so something has to start it again
+  // when the finger lifts.
+  it("springs back again after a tap that caught it", async () => {
+    const frame = await mount();
+    await frame.panPastEdge();
+    await advance();
+    await frame.down(3, 200);
+    await frame.settle();
+
+    // The tap never moved, but the picture must not stay past the edge.
+    await frame.up(3, 200);
+    await frame.settle();
+    frame.expectTransform(2, 200);
+  });
+
+  it("keeps springing under one finger below 1× and lets the second one pinch", async () => {
+    const frame = await mount();
+    await frame.down(1, 100);
+    await frame.down(2, 300);
+    await frame.move(1, 150);
+    await frame.move(2, 250);
+    await frame.up(2, 250);
+    await frame.up(1, 150);
+    await advance();
+
+    // One finger can't pan below 1×, so it neither stops the spring nor swipes.
+    await frame.down(3, 100);
+    await advance();
+    const caught = springAt(0.5, 1, 2);
+    frame.expectTransform(1 - rubberBand(1 - caught, 1), 0);
+    expect(frame.isZoomedRef.current).toBe(true);
+
+    // The second finger freezes the picture, and spreading doubles its scale.
+    await frame.down(4, 300);
+    await advance();
+    frame.expectTransform(1 - rubberBand(1 - caught, 1), 0);
+    await frame.move(3, 0);
+    await frame.move(4, 400);
+    frame.expectTransform(caught * 2, 0);
+
+    // The result is within bounds, so nothing pulls it back on release.
+    await frame.up(4, 400);
+    await frame.up(3, 0);
+    await frame.settle();
+    frame.expectTransform(caught * 2, 0);
+  });
+});
+
 describe("changing pictures", () => {
   it("resets zoom and pan even when returning to the original picture", async () => {
     const frame = await mount();
