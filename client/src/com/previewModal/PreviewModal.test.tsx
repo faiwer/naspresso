@@ -15,6 +15,7 @@ import { useAsyncLayoutEffect } from "../../core/hooks/useAsyncEffect";
 import { AUTO_FULLSCREEN_KEY } from "./autoFullscreen";
 import type { PreviewSession } from "./context";
 import { PreviewModal } from "./PreviewModal";
+import { SETTLE_MS } from "./swipe/gesture";
 import { QUIET_MS } from "./usePreviewImages";
 
 import controlsStyles from "./controls/PreviewControls.module.css";
@@ -496,14 +497,10 @@ describe("PreviewModal", () => {
   });
 
   it("blocks swipes until the center frame finishes springing back to scale 1", async () => {
+    installFakeFrames();
     const modal = await mount();
     await modal.centerFrame.shrink();
     const center = modal.center();
-
-    // Scale 1 is the spring's destination, not proof the animation has ended.
-    expect(center.style.transform).toContain("scale(1)");
-    await modal.dispatchTransitionEnd(center, "opacity");
-    expect(center.style.transition).not.toBe("");
 
     // Even a 100px drag can't commit a swipe while the zoom spring is running.
     await modal.centerFrame.down(3, 200);
@@ -512,25 +509,12 @@ describe("PreviewModal", () => {
     expect(modal.track.style.transform).toBe("translateX(0px)");
     expect(modal.track.style.transition).toBe("");
 
-    await modal.dispatchTransitionEnd(center);
+    await finishSpring();
     expect(center.style.transform).toBe("");
 
     // Repeat the same drag as a new swipe after the spring finishes.
     await modal.centerFrame.down(4, 200);
     await modal.centerFrame.move(4, 100);
-    expect(modal.track.style.transform).toBe("translateX(-100px)");
-  });
-
-  it("unlocks touch after a zoom release with no CSS transition", async () => {
-    const modal = await mount(false /* animate: false */);
-    await modal.centerFrame.shrink();
-
-    // With no transition, the spring settles immediately and CSS centers the frame.
-    expect(modal.center().style.transform).toBe("");
-
-    // Start a new swipe without ever receiving transitionend for the zoom.
-    await modal.centerFrame.down(3, 200);
-    await modal.centerFrame.move(3, 100);
     expect(modal.track.style.transform).toBe("translateX(-100px)");
   });
 
@@ -685,10 +669,11 @@ describe("PreviewModal zoom presets", () => {
   });
 
   it("highlights neither preset at custom zoom and restores Fit after spring-back", async () => {
+    installFakeFrames();
     const modal = await mount(true, true);
     // A pinch below 1× springs back, and the settled frame is Fit again.
     await modal.centerFrame.shrink();
-    await modal.dispatchTransitionEnd(modal.center());
+    await finishSpring();
     expect(modal.activePresets()).toEqual(["Fit"]);
 
     // A pinch to 1.5× is neither Fit nor 1:1.
@@ -701,14 +686,16 @@ describe("PreviewModal zoom presets", () => {
   });
 
   it("jumps out of a running spring without animating to the preset", async () => {
+    installFakeFrames();
     const modal = await mount(true, true);
     // The spring back to Fit is still running.
     await modal.centerFrame.shrink();
-    expect(modal.center().style.transition).toContain("transform");
+    expect(modal.center().style.transform).toContain("scale(0.");
 
-    // 1:1 replaces it immediately, with no transition of its own.
+    // 1:1 replaces it immediately, and the old spring never moves it again.
     await modal.clickPreset("1:1");
-    expect(modal.center().style.transition).toBe("");
+    expect(modal.center().style.transform).toContain("scale(5)");
+    await finishSpring();
     expect(modal.center().style.transform).toContain("scale(5)");
     expect(modal.activePresets()).toEqual(["1:1"]);
   });
@@ -1075,6 +1062,18 @@ const installFakeClock = () => {
 /** Advances the clock of {@link installFakeClock}. */
 const wait = (ms: number) =>
   act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+/** Call it before `mount`. The zoom spring then moves only in {@link finishSpring}. */
+const installFakeFrames = () => {
+  vi.useFakeTimers({
+    toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"],
+  });
+  onTestFinished(() => void vi.useRealTimers());
+};
+
+/** Runs the spring to its end, plus one frame for rounding. */
+const finishSpring = () =>
+  act(() => void vi.advanceTimersByTime(SETTLE_MS + 16));
 
 const waitForQuiet = () => wait(QUIET_MS);
 

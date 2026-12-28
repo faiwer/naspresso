@@ -28,9 +28,9 @@ type UsePanGestureArgs = {
   zoomPanRef: { current: ZoomPan };
   setZoomPan: (next: ZoomPan) => void;
   onZoomPanRelease: (velocity: Velocity | null) => void;
-  stopInertia: () => void;
-  /** True while the zoom-pan spring is running, so a new touch would jump. */
-  zoomPanReleasing: boolean;
+  stopAnimation: () => void;
+  /** True while the zoom-pan spring is running, which blocks new touches. */
+  isSpringing: () => boolean;
   maxScale: FitRelativeScale;
   fitted: CssPixelSize;
   viewport: CssPixelSize & { element: HTMLElement };
@@ -47,8 +47,8 @@ export const usePanGesture = ({
   zoomPanRef,
   setZoomPan,
   onZoomPanRelease,
-  stopInertia,
-  zoomPanReleasing,
+  stopAnimation,
+  isSpringing,
   maxScale,
   fitted,
   viewport,
@@ -66,7 +66,7 @@ export const usePanGesture = ({
 
   /** Catches pointer down events and starts the appropriate gesture when needed. */
   const onPointerDown = (event: PointerEvent) => {
-    if (zoomPanReleasing || swipeReleasing || event.pointerType !== "touch")
+    if (isSpringing() || swipeReleasing || event.pointerType !== "touch")
       return;
 
     // It's the 2nd finger. Enough to start a pinch gesture. If
@@ -80,7 +80,7 @@ export const usePanGesture = ({
     if (count == null) return;
 
     if (count === 1) {
-      stopInertia();
+      stopAnimation();
       // One-finger pan is available only when zoomed in.
       if (zoomPanRef.current.scale <= 1) return;
 

@@ -359,28 +359,19 @@ describe("clampZoom", () => {
 describe("centerTransform", () => {
   it("leaves the resting picture to the stylesheet", () => {
     expect(
-      getCenterFrameTransform(
-        { scale: asFitRelativeScale(1), pan: asPan(0, 0) },
-        false,
-      ),
+      getCenterFrameTransform({
+        scale: asFitRelativeScale(1),
+        pan: asPan(0, 0),
+      }),
     ).toBeNull();
   });
 
   it("centers first, then scales, with the pan in screen pixels", () => {
     expect(
-      getCenterFrameTransform(
-        { scale: asFitRelativeScale(2), pan: asPan(10, -4) },
-        false,
-      ),
+      getCenterFrameTransform({
+        scale: asFitRelativeScale(2),
+        pan: asPan(10, -4),
+      }),
     ).toBe("translate(calc(-50% + 10px), calc(-50% - 4px)) scale(2)");
-  });
-
-  it("returns a transform to animate back to zero pan and scale 1", () => {
-    expect(
-      getCenterFrameTransform(
-        { scale: asFitRelativeScale(1), pan: asPan(0, 0) },
-        true,
-      ),
-    ).toBe("translate(calc(-50% + 0px), calc(-50% + 0px)) scale(1)");
   });
 });

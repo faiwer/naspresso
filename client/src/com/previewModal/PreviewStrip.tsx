@@ -23,7 +23,7 @@ import {
   getSnapDistance,
   type SideDownloaded,
 } from "./swipe/gesture";
-import { useFrameMotion } from "./useFrameMotion";
+import { getNeighborStyle } from "./swipe/neighborStyle";
 
 import styles from "./PreviewModal.module.css";
 
@@ -124,24 +124,6 @@ export const PreviewStrip = ({
   const markRight = useStableCallback(() => onDownloaded("right"));
 
   const trackRef = useRef<HTMLDivElement>(null);
-  const centerFrameRef = useRef<HTMLDivElement>(null);
-  const leftMotionStyle = useFrameMotion({
-    side: "left",
-    shift: leftShift,
-    swipeReleasing,
-  });
-  const centerMotionStyle = useFrameMotion({
-    side: "center",
-    zoomPanTransform: pan.transform,
-    zoomPanReleasing: pan.releasing,
-    onZoomPanSettled: pan.onSettled,
-    frameRef: centerFrameRef,
-  });
-  const rightMotionStyle = useFrameMotion({
-    side: "right",
-    shift: rightShift,
-    swipeReleasing,
-  });
 
   const lastMotionAt = useRef(-Infinity);
   useAsyncLayoutEffect(
@@ -194,7 +176,7 @@ export const PreviewStrip = ({
           lastMotionAt={lastMotionAt}
           pixelRatio={pixelRatio}
           side="left"
-          style={leftMotionStyle}
+          style={getNeighborStyle("left", leftShift, swipeReleasing)}
           enabled={isFrameEnabled(
             "left",
             promoted,
@@ -215,9 +197,10 @@ export const PreviewStrip = ({
         pixelRatio={pixelRatio}
         zoom={pan.sourceScale}
         side="center"
-        style={{ ...centerMotionStyle, cursor: pan.cursor }}
-        ref={centerFrameRef}
-        onTransitionEnd={pan.onSettled}
+        style={{
+          ...(pan.transform && { transform: pan.transform }),
+          cursor: pan.cursor,
+        }}
         enabled
         onLoad={markCenter}
         onUpgradingChange={onUpgradingChange}
@@ -237,7 +220,7 @@ export const PreviewStrip = ({
           lastMotionAt={lastMotionAt}
           pixelRatio={pixelRatio}
           side="right"
-          style={rightMotionStyle}
+          style={getNeighborStyle("right", rightShift, swipeReleasing)}
           enabled={isFrameEnabled("right", promoted, downloaded, true)}
           onLoad={markRight}
           {...nullthrows(rightBox)}

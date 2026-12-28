@@ -193,34 +193,26 @@ export const pinchZoom = (
  * centering in place. The center frame handle only the pinch+pan & pan
  * gestures. It doesn't do anything for the swipe gesture.
  */
-export const getCenterFrameTransform = (
-  { scale, pan }: ZoomPan,
-  zoomPanReleasing: boolean,
-): string | null => {
-  if (scale === 1 && pan.x === 0 && pan.y === 0) {
-    return zoomPanReleasing
-      ? // Case 1: Zoom < 1. Pan can be anything. The user released the
-        //         pinch+pan gesture. It's not a legal state, so we land the
-        //         spring animation to the rest position.
-        // Case 2: Pan != 0;0, Zoom = 1. The user released the gesture with
-        //         illegal pan values. Land the spring to the rest position.
-        `translate(${axis(0)}, ${axis(0)}) scale(1)`
-      : // No pan and no zoom is set;
-        // The zoom/pan spring is not running.
-        null;
-  }
+export const getCenterFrameTransform = ({
+  scale,
+  pan,
+}: ZoomPan): string | null => {
+  // No pan and no zoom is set. Either the picture is untouched, or the spring
+  // has landed it at the rest position.
+  if (scale === 1 && pan.x === 0 && pan.y === 0) return null;
 
-  // Four scenarios:
-  // 1. Case 4: Scale > 1. The user released the pinch/pan gesture. Either scale
-  //    is bigger than the max scale or/and the pan goes beyound possible
-  //    bounndaries. Thus we show the spring animation. Both scale and pan lands
-  //    to the nearest legal values.
-  // 2. Case 5: Two fingers gesture is ongoing (pinch + pan). Either pan != 0;0
-  //    and/or scale != 1.
-  // 3. Case 6: One finger gesture is ongoing (pan). Pan can be anything, zoom
-  //    is always > 1. Show the intermediate values.
-  // 4. Case 7: There was a pinch/pan gesture that finished with non default
-  //    values. Just keep showing them.
+  // Five scenarios:
+  // 1. The spring animation is running. The user released the pinch/pan gesture
+  //    with the scale and/or the pan beyond the boundaries. Show the
+  //    intermediate values on the way to the nearest legal ones.
+  // 2. The inertia animation is running. The user released a one finger pan at
+  //    speed. Zoom is always > 1, only the pan changes.
+  // 3. Two fingers gesture is ongoing (pinch + pan). Either pan != 0;0 and/or
+  //    scale != 1.
+  // 4. One finger gesture is ongoing (pan). Pan can be anything, zoom is always
+  //    > 1. Show the intermediate values.
+  // 5. There was a pinch/pan gesture that finished with non default values. Just
+  //    keep showing them.
   return `translate(${axis(pan.x)}, ${axis(pan.y)}) scale(${scale})`;
 };
 

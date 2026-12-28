@@ -51,8 +51,8 @@ export const usePreviewPan = ({
     zoomPanRef: zoom.zoomPanRef,
     setZoomPan: zoom.setZoomPan,
     onZoomPanRelease: zoom.onRelease,
-    stopInertia: zoom.stopInertia,
-    zoomPanReleasing: zoom.releasing,
+    stopAnimation: zoom.stopAnimation,
+    isSpringing: zoom.isSpringing,
     maxScale: zoom.maxScale,
     fitted,
     viewport,
@@ -68,14 +68,14 @@ export const usePreviewPan = ({
     tryBeginDesktopInput: () => {
       if (
         swipeReleasing ||
-        zoom.releasing ||
+        zoom.isSpringing() ||
         gesture.hasTouches() ||
         !cancelPendingSwipe()
       )
         return false;
 
       // Ok, start the desktop input.
-      zoom.stopInertia();
+      zoom.stopAnimation();
       return true;
     },
   };
@@ -111,8 +111,6 @@ export const usePreviewPan = ({
     sourceScale: zoom.sourceScale,
     presets: zoom.presets,
     transform: zoom.transform,
-    releasing: zoom.releasing,
-    onSettled: zoom.onSettled,
     onPointerDown,
     onPointerMove,
     onPointerUp,

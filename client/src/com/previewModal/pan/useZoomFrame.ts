@@ -11,6 +11,7 @@ import {
 } from "../scales";
 import { type Velocity } from "../velocity";
 import { startInertia } from "./inertia";
+import { startSpring } from "./spring";
 import {
   asPan,
   getPanLimit,
@@ -50,23 +51,22 @@ export const useZoomFrame = ({
   // Keep both values raw so switching gestures never applies resistance twice.
   const [zoomPan, setZoomPan] = useState(REST);
   const zoomPanRef = useRef(REST);
-  // RaF id for the inertia animation
-  const inertiaFrame = useRef<number | null>(null);
+  const animationRef = useRef<FrameAnimation | null>(null);
 
   // A hack to detect that React render when the `pos` changed but the related
   // states were not yet updated.
   const [zoomPos, setZoomPos] = useState(pos);
 
-  const stopInertia = () => {
-    if (inertiaFrame.current == null) return;
-    cancelAnimationFrame(inertiaFrame.current);
-    inertiaFrame.current = null;
-    trace?.end("inertia", { interrupted: true });
+  const stopAnimation = () => {
+    const animation = animationRef.current;
+    if (animation == null) return;
+
+    cancelAnimationFrame(animation.frameId);
+    animationRef.current = null;
+    trace?.end(animation.kind, { interrupted: true });
   };
 
-  // True while the zoom-pan spring is running
-  const [releasing, setReleasing] = useState(false);
-  const releasingRef = useRef(false);
+  const isSpringing = () => animationRef.current?.kind === "zoom-settle";
 
   const maxScale = asFitRelativeScale(2 * actualScale);
   const previousActualScale = useRef(actualScale);
@@ -74,7 +74,7 @@ export const useZoomFrame = ({
   const shown = rubberZoomPan(frameZoomPan, maxScale, fitted, viewport);
 
   useLayoutEffect(
-    () => stopInertia,
+    () => stopAnimation,
     [
       pos,
       viewport.width,
@@ -87,22 +87,17 @@ export const useZoomFrame = ({
 
   useLayoutEffect(() => {
     zoomPanRef.current = zoomPan;
-    zoomedRef.current = releasingRef.current || zoomPan.scale !== 1;
+    zoomedRef.current = isSpringing() || zoomPan.scale !== 1;
   });
 
   useLayoutEffect(() => {
     zoomedRef.current = false;
-
-    trace?.end("zoom-settle", { interrupted: true });
-    releasingRef.current = false;
-    setReleasing(false);
-
     zoomPanRef.current = REST;
     setZoomPos(pos);
     setZoomPan(REST);
   }, [pos]);
 
-  // A resize can change the spring's destination while it's running.
+  // A resize stops any animation, so an unfinished spring lands here at once.
   useLayoutEffect(() => {
     const previous = zoomPanRef.current;
     // Fit takes precedence when the old Fit and 1:1 scales were equal.
@@ -122,7 +117,7 @@ export const useZoomFrame = ({
     );
     if (isDeepEqual(next, previous)) return;
 
-    zoomedRef.current = releasingRef.current || next.scale > 1;
+    zoomedRef.current = next.scale > 1;
     zoomPanRef.current = next;
     setZoomPan(next);
   }, [
@@ -137,15 +132,30 @@ export const useZoomFrame = ({
     // Update the ref, don't wait for the next render, further touch events may
     // occur before the next render.
     zoomPanRef.current = next;
-    zoomedRef.current = next.scale !== 1;
+    zoomedRef.current = isSpringing() || next.scale !== 1;
     setZoomPan(next);
   };
 
+  const startAnimation = (
+    kind: FrameAnimation["kind"],
+    sample: (elapsedMs: number) => { zoomPan: ZoomPan; done: boolean },
+  ) => {
+    const start = performance.now();
+    const tick = (now: number) => {
+      const { zoomPan, done } = sample(Math.max(0, now - start));
+      animationRef.current = done
+        ? null
+        : { kind, frameId: requestAnimationFrame(tick) };
+      onChange(zoomPan);
+      if (done) {
+        trace?.end(kind);
+      }
+    };
+    animationRef.current = { kind, frameId: requestAnimationFrame(tick) };
+  };
+
   const applyPreset = (scale: FitRelativeScale) => {
-    stopInertia();
-    trace?.end("zoom-settle", { interrupted: true });
-    releasingRef.current = false;
-    setReleasing(false);
+    stopAnimation();
     onChange({ ...REST, scale });
   };
 
@@ -175,38 +185,21 @@ export const useZoomFrame = ({
       )
         return;
 
-      const start = performance.now();
       trace?.start("inertia", { scale: target.scale });
-      const tick = (now: number) => {
-        const { pan, done } = sample(Math.max(0, now - start));
-        onChange({ scale: target.scale, pan });
-        inertiaFrame.current = done ? null : requestAnimationFrame(tick);
-        if (done) {
-          trace?.end("inertia");
-        }
-      };
-      inertiaFrame.current = requestAnimationFrame(tick);
+      startAnimation("inertia", (elapsedMs) => {
+        const { pan, done } = sample(elapsedMs);
+        return { zoomPan: { scale: target.scale, pan }, done };
+      });
       return;
     }
 
-    // Start the spring animation.
     trace?.start("zoom-settle", {
       fromScale: current.scale,
       toScale: target.scale,
     });
-    zoomPanRef.current = target;
+    // The scale may already be 1 when only the pan is out of bounds.
     zoomedRef.current = true;
-    releasingRef.current = true;
-    setReleasing(true);
-    setZoomPan(target);
-  };
-
-  /** The spring (rubber band) animation is finished. */
-  const onSettled = () => {
-    trace?.end("zoom-settle");
-    releasingRef.current = false;
-    setReleasing(false);
-    zoomedRef.current = zoomPanRef.current.scale > 1;
+    startAnimation("zoom-settle", startSpring(current, target));
   };
 
   return {
@@ -218,15 +211,21 @@ export const useZoomFrame = ({
       onActual: () => applyPreset(actualScale),
     },
     zoomed: shown.scale > 1,
-    transform: getCenterFrameTransform(shown, releasing),
-    releasing,
-    onSettled,
+    transform: getCenterFrameTransform(shown),
+    isSpringing,
     zoomPanRef,
     setZoomPan: onChange,
     onRelease,
-    stopInertia,
+    stopAnimation,
     maxScale,
   };
+};
+
+/** The animation that currently drives the frame. */
+type FrameAnimation = {
+  kind: "inertia" | "zoom-settle";
+  /* rAF ID */
+  frameId: number;
 };
 
 const REST: ZoomPan = { scale: FIT_SCALE, pan: asPan(0, 0) };

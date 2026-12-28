@@ -1,6 +1,14 @@
 import { createRoot, useLayoutEffect, useState } from "react";
 import { act } from "react/testing";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import type { StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
@@ -8,8 +16,17 @@ import { fittedSize } from "../fittedSize";
 import { asCssPixelSize, asImagePixelSize } from "../pixels";
 import { rubberBand } from "../rubberBand";
 import { asDevicePixelRatio } from "../scales";
+import { SETTLE_MS } from "../swipe/gesture";
 import { usePreviewSwipe } from "../swipe/usePreviewSwipe";
 import { usePreviewPan } from "./usePreviewPan";
+
+// The spring and inertia advance only when a test asks for the next frame.
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"],
+  });
+});
+afterEach(() => void vi.useRealTimers());
 
 describe("usePreviewPan", () => {
   it("springs back to two physical pixels per image pixel on a 2× screen", async () => {
@@ -22,8 +39,9 @@ describe("usePreviewPan", () => {
 
     await frame.up(2, 350);
     await frame.up(1, 50);
-    expect(frame.pan().releasing).toBe(true);
-    frame.expectTransform(2, 0);
+
+    // The spring starts from the resisted scale the fingers left.
+    frame.expectTransform(2 + rubberBand(1, 0.5), 0);
     await frame.settle();
     frame.expectTransform(2, 0);
   });
@@ -67,7 +85,8 @@ describe("usePreviewPan", () => {
 
     // The pan is within limits, so the picture stays zoomed without a spring.
     await frame.up(1, 103);
-    expect(frame.pan().releasing).toBe(false);
+    await frame.settle();
+    frame.expectTransform(2, 3);
     expect(frame.isZoomedRef.current).toBe(true);
   });
 
@@ -147,14 +166,14 @@ describe("usePreviewPan", () => {
     await frame.move(1, 340);
     frame.expectTransform(2, 200 + rubberBand(40, 400));
 
-    // The spring targets the edge, not the center.
+    // The spring starts where the finger left the picture.
     await frame.up(1, 340);
-    frame.expectTransform(2, 200);
-    expect(frame.pan().releasing).toBe(true);
+    frame.expectTransform(2, 200 + rubberBand(40, 400));
 
-    // Swipe stays blocked because the picture is still zoomed in.
+    // It lands on the edge, not the center. Swipe stays blocked because the
+    // picture is still zoomed in.
     await frame.settle();
-    expect(frame.pan().releasing).toBe(false);
+    frame.expectTransform(2, 200);
     expect(frame.isZoomedRef.current).toBe(true);
   });
 
@@ -171,8 +190,7 @@ describe("usePreviewPan", () => {
 
     // Below scale 1, lifting just one finger starts the spring back to rest.
     await frame.up(2, 250);
-    frame.expectTransform(1, 0);
-    expect(frame.pan().releasing).toBe(true);
+    frame.expectTransform(1 - rubberBand(0.5, 1), 0);
     expect(frame.isZoomedRef.current).toBe(true);
 
     // Swipe becomes available only once the spring finishes.
@@ -222,18 +240,21 @@ describe("changing pictures", () => {
     expect(frame.pan().transform).toBeNull();
   });
 
-  it("drops the previous picture's spring without waiting for transitionend", async () => {
+  it("drops the previous picture's spring", async () => {
     const frame = await mount();
     await frame.panPastEdge();
 
     // Switch pictures while the old picture is still springing back.
     await frame.navigate(1);
-    expect(frame.pan().releasing).toBe(false);
     expect(frame.isZoomedRef.current).toBe(false);
     expect(frame.pan().transform).toBeNull();
 
     // A new pinch can start immediately on the new picture.
     await frame.zoomIn();
+    frame.expectTransform(2, 0);
+
+    // The old spring must not move the new picture.
+    await frame.settle();
     frame.expectTransform(2, 0);
   });
 
@@ -294,7 +315,6 @@ describe("resizing while zoomed", () => {
     frame.expectTransform(2, 150);
     await frame.resize(700, 400);
     frame.expectTransform(2, 50);
-    expect(frame.pan().releasing).toBe(false);
   });
 
   it("reduces both scale and pan when a larger fitted picture lowers maxScale", async () => {
@@ -317,19 +337,18 @@ describe("resizing while zoomed", () => {
     frame.expectTransform(2, 0);
   });
 
-  it("updates the spring destination on resize and accepts a pan after settling", async () => {
+  it("lands on the new edge when resized mid-spring and accepts a pan", async () => {
     const frame = await mount();
     await frame.panPastEdge();
-    frame.expectTransform(2, 200);
 
-    // Widening the viewport moves the spring's target from 200px to 100px.
+    // Widening the viewport moves the edge from 200px to 100px, and the
+    // stopped spring must not pull the picture back to the old one.
     await frame.resize(600, 400);
     frame.expectTransform(2, 100);
-    expect(frame.pan().releasing).toBe(true);
-
     await frame.settle();
+    frame.expectTransform(2, 100);
 
-    // Once the spring finishes, start a new pan 50px left from the new 100px offset.
+    // Start a new pan 50px left from the new 100px offset.
     await frame.down(3, 200);
     await frame.move(3, 150);
     frame.expectTransform(2, 50);
@@ -346,7 +365,7 @@ describe("pointer ownership", () => {
 
     await frame.cancel(1, 360);
     expect(frame.captured.has(1)).toBe(false);
-    expect(frame.pan().releasing).toBe(true);
+    await frame.settle();
     frame.expectTransform(2, 200);
   });
 
@@ -481,7 +500,6 @@ describe("desktop gestures", () => {
     frame.expectTransform(4, 10);
     expect(frame.pan().cursor).toBe("grab");
     expect(frame.captured.size).toBe(0);
-    expect(frame.pan().releasing).toBe(false);
   });
 
   it.each(["lostpointercapture", "pointercancel", "navigate"])(
@@ -606,10 +624,6 @@ describe("keyboard pan", () => {
 describe("inertial pan", () => {
   const advance = () => act(() => void vi.advanceTimersToNextFrame());
   const setup = async () => {
-    vi.useFakeTimers({
-      toFake: ["performance", "requestAnimationFrame", "cancelAnimationFrame"],
-    });
-    onTestFinished(() => void vi.useRealTimers());
     const frame = await mount();
     await frame.zoomIn();
     await frame.down(1, 100, 0);
@@ -933,7 +947,8 @@ const mount = async (pixelRatio = 1) => {
       await down(1, 100);
       await move(1, 360);
       await up(1, 360);
-      expect(current.releasing).toBe(true);
+      // The picture is still past its 200px limit, so the spring is pending.
+      expectTransform(2, 200 + rubberBand(60, 400));
     },
     pinchToDouble,
     zoomIn,
@@ -942,7 +957,8 @@ const mount = async (pixelRatio = 1) => {
     isZoomedRef,
     pan: () => current,
     pos: () => position,
-    settle: () => act(current.onSettled),
+    /** Runs the spring to its end, plus one frame for rounding. */
+    settle: () => act(() => void vi.advanceTimersByTime(SETTLE_MS + 16)),
     settleSwipe: async () => {
       expect(currentSwipe.settling).toBe(true);
       await act(currentSwipe.onSettled);

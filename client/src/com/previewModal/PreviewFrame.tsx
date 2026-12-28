@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useRef, type CSSProperties, type RefObject } from "react";
+import { useRef, type CSSProperties } from "react";
 
 import { getEntryPath } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
@@ -45,9 +45,6 @@ type PreviewFrameProps = {
   onUpgradingChange?: (upgrading: boolean) => void;
   /** Motion for the active gesture. Empty leaves the CSS placement alone. */
   style?: CSSProperties;
-  ref?: RefObject<HTMLDivElement | null>;
-  /** The frame's own transform transition finished. */
-  onTransitionEnd?: () => void;
   onPointerDown?: (event: PointerEvent) => void;
   onPointerMove?: (event: PointerEvent) => void;
   onPointerUp?: (event: PointerEvent) => void;
@@ -70,8 +67,6 @@ export const PreviewFrame = ({
   onLoad,
   onUpgradingChange,
   style,
-  ref,
-  onTransitionEnd,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -119,21 +114,11 @@ export const PreviewFrame = ({
 
   return (
     <div
-      ref={ref}
       className={clsx(styles.frame, styles[side])}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onTransitionEnd={(event) => {
-        if (
-          onTransitionEnd &&
-          event.target === event.currentTarget &&
-          event.propertyName === "transform"
-        ) {
-          onTransitionEnd();
-        }
-      }}
       style={{ width, height, ...style }}
     >
       {visible == null && (
