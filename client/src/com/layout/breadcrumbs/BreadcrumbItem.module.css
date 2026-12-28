@@ -5,5 +5,12 @@
 }
 
 .icon {
+  flex-shrink: 0;
   color: var(--color-folder);
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

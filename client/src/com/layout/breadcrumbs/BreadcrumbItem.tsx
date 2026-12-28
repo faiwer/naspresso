@@ -14,7 +14,7 @@ export const BreadcrumbItem = ({
   const content = (
     <>
       {Icon && <Icon className={styles.icon} />}
-      {label}
+      <span className={styles.label}>{label}</span>
     </>
   );
   return to ? (

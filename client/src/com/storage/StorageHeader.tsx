@@ -1,7 +1,9 @@
 import { Breadcrumb } from "antd";
 
 import type { Encryption } from "../../api/storage.io";
+import { joinPath } from "../../core/helpers/path";
 import { useMediaQuery } from "../../core/hooks/useMediaQuery";
+import { MobileBreadcrumbs } from "../layout/breadcrumbs/MobileBreadcrumbs";
 import { Gap } from "../layout/Gap";
 import { makeSegmentBreadcrumbs } from "./SegmentBreadcrumb";
 import { StorageModeSwitch } from "./StorageModeSwitch";
@@ -22,11 +24,18 @@ export const StorageHeader = ({
   onModeChange,
 }: StorageHeaderProps) => {
   const mobile = useMediaQuery("(width < 61rem)");
+  const items = makeSegmentBreadcrumbs(segments, encryption);
 
   return (
     <>
-      <Breadcrumb items={makeSegmentBreadcrumbs(segments, encryption)} />
-      <Gap />
+      {mobile ? (
+        <MobileBreadcrumbs path={joinPath(segments)} items={items} />
+      ) : (
+        <>
+          <Breadcrumb items={items} />
+          <Gap />
+        </>
+      )}
       <StorageModeSwitch mobile={mobile} value={mode} onChange={onModeChange} />
     </>
   );

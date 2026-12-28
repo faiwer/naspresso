@@ -2,7 +2,7 @@ import { DatabaseFilled, LockFilled, UnlockFilled } from "@ant-design/icons";
 
 import type { Encryption } from "../../api/storage.io";
 import { routes } from "../../core/routes";
-import { BreadcrumbItem } from "../layout/BreadcrumbItem";
+import { BreadcrumbItem } from "../layout/breadcrumbs/BreadcrumbItem";
 
 type Props = {
   segment: string;
