@@ -9,8 +9,8 @@ export const ThumbnailSkeleton = () => (
   </div>
 );
 
-/** Stretches the node to the tile's width, square like a preview. */
+/** Stretches the node to the tile's width, shaped like a common photo. */
 const PREVIEW_SKELETON_STYLES = {
   root: { display: "block" },
-  content: { width: "100%", height: "auto", aspectRatio: "1" },
+  content: { width: "100%", height: "auto", aspectRatio: "4 / 3" },
 };

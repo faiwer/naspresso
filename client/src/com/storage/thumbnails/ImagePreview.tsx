@@ -49,12 +49,10 @@ export const ImagePreview = ({ file, image, index }: ImagePreviewProps) => {
 };
 
 /**
- * Fits the preview in its square frame with the image's proportions: full
- * width when landscape, full height when portrait.
+ * Sizes the preview by width alone, since the frame's height depends on it: full
+ * width when landscape, as tall as the frame is wide when portrait.
  */
-const getPreviewStyle = ({ width, height }: ImageMetadata): CSSProperties => {
-  const aspectRatio = `${width} / ${height}`;
-  return width >= height
-    ? { aspectRatio, width: "100%" }
-    : { aspectRatio, height: "100%" };
-};
+const getPreviewStyle = ({ width, height }: ImageMetadata): CSSProperties => ({
+  aspectRatio: `${width} / ${height}`,
+  width: `${Math.min(1, width / height) * 100}%`,
+});
