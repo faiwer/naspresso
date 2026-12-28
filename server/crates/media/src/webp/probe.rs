@@ -1,23 +1,22 @@
-//! WebP: animation from the `VP8X` chunk's flags, orientation from the EXIF
-//! chunk. Only extended files, which open with `VP8X`, have either, and EXIF
-//! usually follows the image data. Chunk bodies are skipped.
+//! WebP: animation from the `VP8X` chunk's flags, orientation and position from
+//! the EXIF chunk. Only extended files, which open with `VP8X`, have either, and
+//! EXIF usually follows the image data. Chunk bodies are skipped.
 
 use std::io::{self, BufReader, Read, Seek};
 
 use crate::{
     bytes::{invalid_data, read_array, read_u8, skip},
-    exif,
+    exif::{Exif, read_exif},
 };
 
 /// `VP8X` flags.
 const HAS_ANIMATION: u8 = 0x02;
 const HAS_EXIF: u8 = 0x08;
-const UPRIGHT: u32 = 1;
 
 /// What a WebP's headers tell beyond its size.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Extended {
-    pub orientation: u32,
+    pub exif: Exif,
     pub animated: bool,
 }
 
@@ -28,7 +27,7 @@ pub fn read_extended<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Ex
         return Err(invalid_data("not a WebP"));
     }
     let mut found = Extended {
-        orientation: UPRIGHT,
+        exif: Exif::NONE,
         animated: false,
     };
     let (kind, len) = chunk_header(reader)?;
@@ -49,7 +48,7 @@ pub fn read_extended<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Ex
             Err(e) => return Err(e),
         };
         if kind == *b"EXIF" {
-            found.orientation = exif::read_orientation(reader, len)?;
+            found.exif = read_exif(reader, len)?;
             return Ok(found);
         }
         skip(reader, padded(len))?;
@@ -70,7 +69,7 @@ fn padded(len: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{page_reader, tiff};
+    use crate::test_support::{PARIS, page_reader, paris, tiff};
 
     fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let len = u32::try_from(body.len()).unwrap();
@@ -94,23 +93,26 @@ mod tests {
     }
 
     const STILL_UPRIGHT: Extended = Extended {
-        orientation: UPRIGHT,
+        exif: Exif::NONE,
         animated: false,
     };
 
     #[test]
-    fn finds_the_orientation_past_the_image_data() {
+    fn finds_the_exif_past_the_image_data() {
         let file = webp(&[
             vp8x(HAS_EXIF | HAS_ANIMATION),
             chunk(b"ANMF", &vec![0xAB; 100_001]),
-            chunk(b"EXIF", &tiff(6)),
+            chunk(b"EXIF", &PARIS.build()),
         ]);
         let (mut reader, read) = page_reader(file);
         let found = read_extended(&mut reader).unwrap();
         assert_eq!(
             found,
             Extended {
-                orientation: 6,
+                exif: Exif {
+                    orientation: 6,
+                    geo: paris(),
+                },
                 animated: true
             }
         );

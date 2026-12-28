@@ -6,7 +6,7 @@ use std::{
 
 use crate::{
     bytes::invalid_data,
-    exif::{self, upright},
+    exif::{Exif, read_exif, upright},
     gif, heif, jpeg, jxl,
     metadata::{Hdr, ImageMetadata},
     png, webp,
@@ -131,29 +131,30 @@ fn read_image<R: Read + Seek>(reader: &mut BufReader<R>, mime: &str) -> io::Resu
         "image/png" => png::probe::read(reader),
         "image/avif" | "image/heif" | "image/heic" => heif::probe::read(reader),
         "image/jxl" => jxl::probe::read(reader),
-        // GIF, WebP, BMP and TIFF: size, orientation and animation; HDR isn't detected
+        // GIF, WebP, BMP and TIFF: size, EXIF and animation; HDR isn't detected
         _ => {
             let size = read_size(reader)?;
             reader.rewind()?;
-            let (orientation, animated) = match mime {
-                "image/gif" => (1, gif::probe::read_animated(reader)?),
+            let (exif, animated) = match mime {
+                "image/gif" => (Exif::NONE, gif::probe::read_animated(reader)?),
                 "image/webp" => {
                     let extended = webp::probe::read_extended(reader)?;
-                    (extended.orientation, extended.animated)
+                    (extended.exif, extended.animated)
                 }
                 "image/tiff" => {
                     let len = reader.seek(SeekFrom::End(0))?;
                     reader.rewind()?;
-                    (exif::read_orientation(reader, len)?, false)
+                    (read_exif(reader, len)?, false)
                 }
-                _ => (1, false),
+                _ => (Exif::NONE, false),
             };
-            let (width, height) = upright(size, orientation);
+            let (width, height) = upright(size, exif.orientation);
             Ok(ImageMetadata {
                 width,
                 height,
                 hdr: Hdr::None,
                 animated,
+                geo: exif.geo,
             })
         }
     }
@@ -170,6 +171,10 @@ fn read_size<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<(u32, u32)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        geo::Geo,
+        test_support::{PARIS, page_reader, paris},
+    };
 
     #[test]
     fn a_non_image_is_not_opened() {
@@ -197,5 +202,34 @@ mod tests {
         assert_eq!(probe.mime, "image/gif");
         let image = probe.image.unwrap();
         assert_eq!((image.width, image.height, image.hdr), (3, 2, Hdr::None));
+        assert_eq!(image.geo, Geo::None);
+    }
+
+    #[test]
+    fn reads_a_tiff_position_after_the_size() {
+        let mut data = PARIS.build();
+        // The size replaces the empty tail: a new first directory at the end.
+        let ifd = u32::try_from(data.len()).unwrap();
+        data[4..8].copy_from_slice(&ifd.to_be_bytes());
+        data.extend(4u16.to_be_bytes());
+        for (tag, kind, value) in [
+            (0x0100u16, 4u16, 40u32),
+            (0x0101, 4, 30),
+            (0x0112, 3, 6 << 16),
+            (0x8825, 4, 38),
+        ] {
+            data.extend(tag.to_be_bytes());
+            data.extend(kind.to_be_bytes());
+            data.extend(1u32.to_be_bytes());
+            data.extend(value.to_be_bytes());
+        }
+        data.extend([0; 4]);
+
+        let (mut reader, _) = page_reader(data);
+        let probe = probe_reader(Path::new("scan.tif"), &mut reader)
+            .unwrap()
+            .unwrap();
+        let image = probe.image.unwrap();
+        assert_eq!((image.width, image.height, image.geo), (30, 40, paris()));
     }
 }

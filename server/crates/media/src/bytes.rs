@@ -1,6 +1,6 @@
 //! Big-endian reads and skips over a buffered file, for the format walkers.
 
-use std::io::{self, BufRead, BufReader, Read, Seek};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 
 use memchr::memmem::{self, Finder};
 
@@ -31,6 +31,14 @@ pub fn read_u64(reader: &mut impl Read) -> io::Result<u64> {
 pub fn skip<R: Read + Seek>(reader: &mut BufReader<R>, len: u64) -> io::Result<()> {
     let len = i64::try_from(len).map_err(|_| invalid_data("skip past any file size"))?;
     reader.seek_relative(len)
+}
+
+/// How many bytes are left to the end of the file.
+pub fn bytes_left<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<u64> {
+    let at = reader.stream_position()?;
+    let end = reader.seek(SeekFrom::End(0))?;
+    reader.seek(SeekFrom::Start(at))?;
+    Ok(end.saturating_sub(at))
 }
 
 /// Whether any of `needles` occurs in the next `len` bytes. Reads only up to

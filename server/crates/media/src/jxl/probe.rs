@@ -1,15 +1,16 @@
-//! JPEG XL: size, orientation and transfer function from the image header, which comes
-//! before the image data along with the embedded ICC profile, if any; a gain
-//! map from its box. A packed JPEG's gain map is out of reach, so those report
-//! [`Hdr::Unknown`].
+//! JPEG XL: size, orientation and transfer function from the image header,
+//! which comes before the image data along with the embedded ICC profile, if
+//! any; a gain map and the EXIF position from their boxes. A packed JPEG's gain
+//! map is out of reach, so those report [`Hdr::Unknown`].
 
 use std::io::{self, BufRead, BufReader, Read, Seek};
 
 use jxl_oxide::{HdrType, InitializeResult, JxlImage};
 
 use crate::{
-    bytes::{invalid_data, read_array, read_u32, read_u64, skip},
-    exif::upright,
+    bytes::{bytes_left, invalid_data, read_array, read_u32, read_u64, skip},
+    exif::{read_prefixed_exif, upright},
+    geo::Geo,
     metadata::{Hdr, ImageMetadata},
 };
 
@@ -41,6 +42,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
         height,
         hdr,
         animated: header.metadata.animation.is_some(),
+        geo: boxes.geo,
     })
 }
 
@@ -72,18 +74,23 @@ fn read_header(reader: &mut impl BufRead) -> io::Result<JxlImage> {
     }
 }
 
-/// Boxes that change what a file holds.
-#[derive(Default)]
+/// What the boxes around the codestream tell.
 struct Boxes {
     /// `jbrd`: the data to rebuild a packed JPEG.
     packed_jpeg: bool,
     /// `jhgm`.
     gain_map: bool,
+    /// From `Exif`; unknown if it's compressed, in a `brob`.
+    geo: Geo,
 }
 
-/// Reads box headers only, skipping their bodies.
+/// Reads box headers and the EXIF position, skipping the other bodies.
 fn find_boxes<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Boxes> {
-    let mut found = Boxes::default();
+    let mut found = Boxes {
+        packed_jpeg: false,
+        gain_map: false,
+        geo: Geo::None,
+    };
     if read_array(reader)? != CONTAINER_SIGNATURE {
         return Ok(found);
     }
@@ -99,8 +106,10 @@ fn find_boxes<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Boxes> {
             b"jhgm" => found.gain_map = true,
             _ => {}
         }
+        let has_exif = matches!(&kind, b"Exif" | b"brob");
         let (len, header_len) = match len {
-            // The last box, to the end of the file.
+            // The last box, to the end of the file. What's left is past its header.
+            0 if has_exif => (bytes_left(reader)?, 0),
             0 => return Ok(found),
             1 => (read_u64(reader)?, 16),
             len => (len, 8),
@@ -108,14 +117,24 @@ fn find_boxes<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Boxes> {
         let body_len = len
             .checked_sub(header_len)
             .ok_or_else(|| invalid_data("JPEG XL box shorter than its header"))?;
-        skip(reader, body_len)?;
+        match &kind {
+            b"Exif" => found.geo = read_prefixed_exif(reader, body_len)?.geo,
+            // Starts with the type of the box it compresses.
+            b"brob" if body_len >= 4 => {
+                if read_array(reader)? == *b"Exif" {
+                    found.geo = Geo::Unknown;
+                }
+                skip(reader, body_len - 4)?;
+            }
+            _ => skip(reader, body_len)?,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::page_reader;
+    use crate::test_support::{PARIS, page_reader, paris};
 
     fn jxl_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let len = u32::try_from(8 + body.len()).unwrap();
@@ -151,6 +170,39 @@ mod tests {
             jxl_box(b"jxlc", &[0; 100]),
         ]));
         assert!(!found.packed_jpeg && !found.gain_map);
+    }
+
+    #[test]
+    fn reads_the_exif_position() {
+        let payload = [&0u32.to_be_bytes()[..], &PARIS.build()].concat();
+        let exif = jxl_box(b"Exif", &payload);
+        let (found, read) = boxes(container(&[
+            jxl_box(b"jxlp", &vec![0; 100_000]),
+            exif.clone(),
+            jxl_box(b"jhgm", &vec![0; 100_000]),
+        ]));
+        assert_eq!(found.geo, paris());
+        assert!(found.gain_map);
+        assert!(read < 20_000, "read {read} bytes");
+
+        // A last box may leave its length out.
+        let mut open_ended = exif;
+        open_ended[..4].fill(0);
+        let (found, _) = boxes(container(&[open_ended]));
+        assert_eq!(found.geo, paris());
+    }
+
+    #[test]
+    fn compressed_exif_is_unknown() {
+        let (found, _) = boxes(container(&[
+            jxl_box(b"brob", b"ExifCOMPRESSED"),
+            jxl_box(b"jbrd", &[0; 10]),
+        ]));
+        assert_eq!(found.geo, Geo::Unknown);
+        assert!(found.packed_jpeg);
+
+        let (found, _) = boxes(container(&[jxl_box(b"brob", b"xml COMPRESSED")]));
+        assert_eq!(found.geo, Geo::None);
     }
 
     #[test]

@@ -100,3 +100,26 @@ pub async fn ls(
         lock_at: opened.lock_at,
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::to_bytes, response::IntoResponse};
+    use media::{Geo, GeoPoint};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn a_position_is_tagged_by_kind() {
+        let point = GeoPoint::from_degrees(-33.5, 151.25).unwrap();
+        let body = Json([Geo::None, Geo::Unknown, Geo::At(point)])
+            .into_response()
+            .into_body();
+        let json = to_bytes(body, 1024).await.unwrap();
+        let expected = format!(
+            r#"[{{"kind":"none"}},{{"kind":"unknown"}},{{"kind":"at","latitude":{},"longitude":{}}}]"#,
+            point.latitude(),
+            point.longitude(),
+        );
+        assert_eq!(json, expected);
+    }
+}

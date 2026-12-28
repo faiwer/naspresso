@@ -16,12 +16,12 @@ pub struct Items<'a> {
     idat: &'a [u8],
 }
 
-struct Location {
-    id: u32,
+pub(super) struct Location {
+    pub(super) id: u32,
     /// Whether offsets are into `idat` rather than the file.
-    in_idat: bool,
+    pub(super) in_idat: bool,
     /// Offset and length of each piece; a length of 0 runs to the end.
-    extents: Vec<(u64, u64)>,
+    pub(super) extents: Vec<(u64, u64)>,
 }
 
 struct Reference {
@@ -137,7 +137,7 @@ impl<'a> Items<'a> {
 }
 
 /// Each item's ID and type.
-fn parse_iinf(body: &[u8]) -> Option<Vec<(u32, BoxType)>> {
+pub(super) fn parse_iinf(body: &[u8]) -> Option<Vec<(u32, BoxType)>> {
     let entries_at = if *body.first()? == 0 { 6 } else { 8 };
     Some(
         boxes(body.get(entries_at..)?)
@@ -157,7 +157,7 @@ fn parse_infe(infe: &[u8]) -> Option<(u32, BoxType)> {
     Some((id, infe.get(type_at..type_at + 4)?.try_into().ok()?))
 }
 
-fn parse_iloc(body: &[u8]) -> Option<Vec<Location>> {
+pub(super) fn parse_iloc(body: &[u8]) -> Option<Vec<Location>> {
     let mut data = Reader { data: body, at: 0 };
     let version = data.uint(1)?;
     // The flags.

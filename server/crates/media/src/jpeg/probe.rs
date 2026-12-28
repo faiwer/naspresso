@@ -1,6 +1,6 @@
-//! JPEG: size from the frame header; orientation and gain-map HDR from the
-//! segments before it. Segment bodies are skipped, except EXIF's first
-//! directory and XMP, which is read until a match.
+//! JPEG: size from the frame header; orientation, position and gain-map HDR
+//! from the segments before it. Segment bodies are skipped, except EXIF's
+//! directories and XMP, which is read until a match.
 
 use std::io::{self, BufReader, Read, Seek};
 
@@ -9,7 +9,7 @@ use super::markers::{
 };
 use crate::{
     bytes::{contains_any, invalid_data, read_array, read_u8, read_u16, skip},
-    exif::{read_orientation, upright},
+    exif::{Exif, read_exif, upright},
     metadata::{Hdr, ImageMetadata},
 };
 
@@ -24,7 +24,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
 
     let mut gain_map = false;
     let mut present = false;
-    let mut orientation = 1;
+    let mut exif = Exif::NONE;
     loop {
         let marker = next_marker(reader)?;
         if is_standalone(marker) {
@@ -46,17 +46,18 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
                 if width == 0 || height == 0 {
                     return Err(invalid_data("no size in the frame header"));
                 }
-                let (width, height) = upright((width.into(), height.into()), orientation);
+                let (width, height) = upright((width.into(), height.into()), exif.orientation);
                 return Ok(ImageMetadata {
                     width,
                     height,
                     hdr: hdr(gain_map, present),
                     animated: false,
+                    geo: exif.geo,
                 });
             }
             APP1 => match read_id(reader, body, &[XMP_ID, EXIF_ID])? {
                 (Some(XMP_ID), rest) => gain_map |= contains_any(reader, rest, &GAIN_MAP_XMP)?,
-                (Some(_), rest) => orientation = read_orientation(reader, rest)?,
+                (Some(_), rest) => exif = read_exif(reader, rest)?,
                 (None, rest) => skip(reader, rest)?,
             },
             APP2 => {
@@ -125,7 +126,7 @@ fn read_id<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{page_reader, tiff};
+    use crate::test_support::{PARIS, page_reader, paris, tiff};
 
     fn segment(marker: u8, body: &[u8]) -> Vec<u8> {
         let len = u16::try_from(body.len() + 2).unwrap();
@@ -193,6 +194,22 @@ mod tests {
 
         let meta = read(&mut reader).unwrap();
         assert_eq!((meta.width, meta.height), (3024, 4032));
+        assert!(
+            read_bytes.get() <= 2 * 4096,
+            "read {} bytes",
+            read_bytes.get()
+        );
+    }
+
+    #[test]
+    fn reads_the_exif_position() {
+        let mut body = [EXIF_ID, &PARIS.build()].concat();
+        body.resize(60_000, 0x55);
+        let data = jpeg(&[segment(APP1, &body), frame_header(4032, 3024)]);
+        let (mut reader, read_bytes) = page_reader(data);
+
+        let meta = read(&mut reader).unwrap();
+        assert_eq!((meta.width, meta.height, meta.geo), (3024, 4032, paris()));
         assert!(
             read_bytes.get() <= 2 * 4096,
             "read {} bytes",

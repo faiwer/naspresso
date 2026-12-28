@@ -121,8 +121,8 @@ fn an_unlocked_npe_keeps_its_extension_mime_and_seals_a_record() {
     let page = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();
     assert_eq!(file(&page, "hello.txt").mime, "text/plain");
     assert_eq!(page.pending.len(), 1);
-    assert_eq!(page.pending[0].bytes.len(), 49);
-    assert_eq!(page.pending[0].bytes[0], 1);
+    assert_eq!(page.pending[0].bytes.len(), 55);
+    assert_eq!(page.pending[0].bytes[0], 3);
     crate::storage::write_records(page.pending);
 
     let again = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();

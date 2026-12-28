@@ -7,13 +7,14 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use media::{Hdr, ImageMetadata};
+use media::{Geo, Hdr, ImageMetadata};
 
 const NAME: &[u8] = b"user.naspresso.file\0";
-const VERSION: u8 = 2;
+const VERSION: u8 = 3;
 const HAS_IMAGE: u8 = 1;
-/// Sealed `.npe` record, before the clear version byte.
-const NPE_BODY: usize = 48;
+/// Sealed `.npe` record, after the clear version byte. Fits an image with the
+/// longest mime; together they stay below the 56 bytes ext4 keeps in the inode.
+const NPE_BODY: usize = 54;
 const NPE_MIME_CAP: usize = 24;
 const OCTET_STREAM: &str = "application/octet-stream";
 
@@ -47,7 +48,7 @@ pub(crate) fn encode(
     let (secs, nanos) = parts(stored_at)?;
     let mime_bytes = mime.as_bytes();
     let mime_len = u8::try_from(mime_bytes.len()).ok()?;
-    let mut bytes = Vec::with_capacity(24 + mime_bytes.len());
+    let mut bytes = Vec::with_capacity(30 + mime_bytes.len());
     bytes.push(VERSION);
     bytes.push(u8::from(image.is_some()));
     bytes.extend_from_slice(&secs.to_le_bytes());
@@ -59,6 +60,7 @@ pub(crate) fn encode(
         bytes.extend_from_slice(&image.height.to_le_bytes());
         bytes.push(u8::from(image.hdr));
         bytes.push(u8::from(image.animated));
+        bytes.extend_from_slice(&image.geo.to_bytes());
     }
     Some(bytes)
 }
@@ -196,6 +198,8 @@ fn encode_body(
         at += 1;
         body[at] = u8::from(image.animated);
         at += 1;
+        body[at..at + Geo::PACKED_LEN].copy_from_slice(&image.geo.to_bytes());
+        at += Geo::PACKED_LEN;
     }
 
     if at < NPE_BODY {
@@ -237,6 +241,7 @@ fn decode_body(bytes: &[u8], modified: SystemTime) -> Option<Cached> {
                 1 => true,
                 _ => return None,
             },
+            geo: Geo::from_bytes(take(&mut rest, Geo::PACKED_LEN)?.try_into().ok()?),
         })
     };
 
@@ -275,6 +280,7 @@ fn decode(bytes: &[u8], modified: SystemTime) -> Option<Cached> {
                 1 => true,
                 _ => return None,
             },
+            geo: Geo::from_bytes(take(&mut rest, Geo::PACKED_LEN)?.try_into().ok()?),
         })
     };
     rest.is_empty().then_some(Cached { mime, image })
@@ -427,6 +433,8 @@ fn is_absent(error: &io::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use media::GeoPoint;
+
     use super::*;
 
     fn at(secs: u64) -> SystemTime {
@@ -440,6 +448,7 @@ mod tests {
             height: 5,
             hdr: Hdr::GainMap,
             animated: true,
+            geo: Geo::At(GeoPoint::from_degrees(48.8584, 2.2945).unwrap()),
         };
         let stored = at(50);
         let bytes = encode("image/jpeg", Some(image), stored).unwrap();
@@ -463,11 +472,54 @@ mod tests {
     }
 
     #[test]
+    fn round_trips_a_missing_and_an_unknown_position() {
+        let names = [0x11; 32];
+        for geo in [Geo::None, Geo::Unknown] {
+            let image = ImageMetadata {
+                width: 4,
+                height: 5,
+                hdr: Hdr::None,
+                animated: false,
+                geo,
+            };
+            let bytes = encode("image/jpeg", Some(image), at(50)).unwrap();
+            assert_eq!(decode(&bytes, at(50)).unwrap().image, Some(image));
+            let sealed = seal_record("image/jpeg", Some(image), at(50), &names, "a.jpg").unwrap();
+            let opened = open_sealed(&sealed, at(50), &names, "a.jpg").unwrap();
+            assert_eq!(opened.image, Some(image));
+        }
+    }
+
+    #[test]
+    fn an_image_with_the_longest_mime_fits_the_sealed_record() {
+        let names = [0x11; 32];
+        let mime = "m".repeat(NPE_MIME_CAP);
+        let image = ImageMetadata {
+            width: u32::MAX,
+            height: u32::MAX,
+            hdr: Hdr::Fake,
+            animated: true,
+            geo: Geo::At(GeoPoint::from_degrees(90., 180.).unwrap()),
+        };
+        let bytes = seal_record(&mime, Some(image), at(50), &names, "a.jpg").unwrap();
+        assert!(bytes.len() < 56);
+        assert_eq!(
+            open_sealed(&bytes, at(50), &names, "a.jpg"),
+            Some(Cached {
+                mime,
+                image: Some(image),
+            })
+        );
+    }
+
+    #[test]
     fn a_wrong_version_or_mime_is_a_miss() {
         let stored = at(50);
         let mut bytes = encode("image/png", None, stored).unwrap();
-        bytes[0] = VERSION.wrapping_add(1);
-        assert_eq!(decode(&bytes, at(1)), None);
+        for version in [2, VERSION.wrapping_add(1)] {
+            bytes[0] = version;
+            assert_eq!(decode(&bytes, at(1)), None);
+        }
 
         let mut unknown = encode("text/plain", None, stored).unwrap();
         let start = unknown.len() - "text/plain".len();
@@ -484,6 +536,7 @@ mod tests {
             height: 5,
             hdr: Hdr::GainMap,
             animated: true,
+            geo: Geo::At(GeoPoint::from_degrees(48.8584, 2.2945).unwrap()),
         };
         let picture = seal_record("image/jpeg", Some(image), stored, &names, "a.jpg").unwrap();
         let text = seal_record("text/plain", None, stored, &names, "a.jpg").unwrap();

@@ -1,16 +1,20 @@
 //! HEIF and AVIF: size, rotation and HDR kind from the `meta` box, which is
 //! read whole; whether it's a sequence from the `ftyp` brands. The boxes before
-//! it are skipped. Encoders put `meta` near the start.
+//! it are skipped. Encoders put `meta` near the start. The position is in the
+//! Exif item, which `meta` locates.
 //!
 //! An ISO `tmap` item is [`Hdr::GainMap`]. Apple's older `hdrgainmap` aux is
 //! [`Hdr::Unknown`]: usable headroom lives in MakerNote, not in `meta`. Too
 //! expensive to check in quick probe.
 
-use std::io::{self, BufReader, Read, Seek};
+use std::io::{self, BufReader, Cursor, Read, Seek};
 
+use super::items::{parse_iinf, parse_iloc};
 use crate::{
-    bytes::{contains, invalid_data, read_array, read_u32, read_u64, skip},
+    bytes::{bytes_left, contains, invalid_data, read_array, read_u32, read_u64, skip},
     cicp::hdr_from_transfer,
+    exif::read_prefixed_exif,
+    geo::Geo,
     metadata::{Hdr, ImageMetadata},
 };
 
@@ -40,11 +44,68 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
                 let mut image = parse_meta(&meta)
                     .ok_or_else(|| invalid_data("no primary image size in meta"))?;
                 image.animated = animated;
+                // The rest is known by now; a bad Exif item shouldn't lose it.
+                image.geo = read_geo(reader, &meta).unwrap_or(Geo::None);
                 return Ok(image);
             }
             _ => skip(reader, body_len)?,
         }
     }
+}
+
+/// The position in the file's Exif item. Reads only the parts of it that lead
+/// there.
+fn read_geo<R: Read + Seek>(reader: &mut BufReader<R>, meta: &[u8]) -> io::Result<Geo> {
+    let child = |name: &BoxType| {
+        boxes(meta.get(4..)?).find_map(|(kind, body)| (kind == *name).then_some(body))
+    };
+    // `iinf` lists the file's items by ID and type.
+    let Some((exif, _)) = child(b"iinf")
+        .and_then(parse_iinf)
+        .and_then(|items| items.into_iter().find(|(_, kind)| kind == b"Exif"))
+    else {
+        return Ok(Geo::None);
+    };
+
+    // `iloc` says where each item's bytes are.
+    let Some(location) = child(b"iloc")
+        .and_then(parse_iloc)
+        .and_then(|locations| locations.into_iter().find(|location| location.id == exif))
+    else {
+        // There is EXIF, but no location we can read, so it may have a position.
+        return Ok(Geo::Unknown);
+    };
+
+    // An item may be split into several pieces; joining them isn't supported.
+    let &[(offset, len)] = location.extents.as_slice() else {
+        return Ok(Geo::Unknown);
+    };
+
+    // Small items may be stored in `meta` itself, in its `idat` box.
+    if location.in_idat {
+        let mut idat = BufReader::new(Cursor::new(child(b"idat").unwrap_or_default()));
+        read_geo_at(&mut idat, offset, len)
+    } else {
+        read_geo_at(reader, offset, len)
+    }
+}
+
+/// `offset` is from the start of `reader`; a `len` of 0 runs to its end.
+fn read_geo_at<R: Read + Seek>(
+    reader: &mut BufReader<R>,
+    offset: u64,
+    len: u64,
+) -> io::Result<Geo> {
+    let too_far = |_| invalid_data("item past any file size");
+    let offset = i64::try_from(offset).map_err(too_far)?;
+    let at = i64::try_from(reader.stream_position()?).map_err(too_far)?;
+    // Unlike `seek`, keeps the buffer if the item is in it.
+    reader.seek_relative(offset - at)?;
+    let len = match len {
+        0 => bytes_left(reader)?,
+        len => len,
+    };
+    Ok(read_prefixed_exif(reader, len)?.geo)
 }
 
 /// Whether the `ftyp` body names an image sequence brand: the major brand, a
@@ -156,6 +217,7 @@ fn parse_meta(meta: &[u8]) -> Option<ImageMetadata> {
         height,
         hdr,
         animated: false,
+        geo: Geo::None,
     })
 }
 
@@ -269,7 +331,7 @@ pub(super) fn be_u64(data: &[u8], at: usize) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::page_reader;
+    use crate::test_support::{PARIS, page_reader, paris};
 
     fn bx(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let size = u32::try_from(body.len() + 8).unwrap();
@@ -317,6 +379,8 @@ mod tests {
         properties: Vec<Vec<u8>>,
         /// The primary item's 1-based property indices.
         primary_properties: Vec<u8>,
+        /// Boxes that go last in `meta`.
+        extra: Vec<u8>,
     }
 
     impl Fixture {
@@ -326,6 +390,7 @@ mod tests {
                 items: vec![infe(1, b"av01")],
                 properties,
                 primary_properties,
+                extra: Vec::new(),
             }
         }
 
@@ -350,6 +415,7 @@ mod tests {
                     full(b"pitm", 0, 0, &[0, 1]),
                     iinf,
                     iprp,
+                    self.extra,
                 ]
                 .concat(),
             );
@@ -365,6 +431,72 @@ mod tests {
     fn probe(fixture: Fixture) -> ImageMetadata {
         let (mut reader, _) = page_reader(fixture.build());
         read(&mut reader).unwrap()
+    }
+
+    /// Item 2 at `extents` of offset and length, by construction `method`.
+    fn iloc(method: u8, extents: &[(u32, u32)]) -> Vec<u8> {
+        let mut body = vec![0x44, 0, 0, 1, 0, 2, 0, method, 0, 0];
+        body.extend(u16::try_from(extents.len()).unwrap().to_be_bytes());
+        for (offset, len) in extents {
+            body.extend(offset.to_be_bytes());
+            body.extend(len.to_be_bytes());
+        }
+        full(b"iloc", 1, 0, &body)
+    }
+
+    fn with_exif(extra: Vec<u8>) -> Fixture {
+        let mut fixture = Fixture::avif(vec![ispe(4032, 3024), bx(b"irot", &[1])]);
+        fixture.items.push(infe(2, b"Exif"));
+        fixture.extra = extra;
+        fixture
+    }
+
+    fn exif_payload() -> Vec<u8> {
+        [&6u32.to_be_bytes()[..], b"Exif\0\0", &PARIS.build()].concat()
+    }
+
+    #[test]
+    fn reads_the_position_from_far_into_the_file() {
+        const EXIF_AT: u32 = 1_000_000;
+        let payload = exif_payload();
+        for len in [payload.len() as u32, 0] {
+            let mut file = with_exif(iloc(0, &[(EXIF_AT, len)])).build();
+            file.resize(EXIF_AT as usize, 0xAB);
+            file.extend(&payload);
+            let (mut reader, read_bytes) = page_reader(file);
+
+            let meta = read(&mut reader).unwrap();
+            assert_eq!((meta.width, meta.height, meta.geo), (3024, 4032, paris()));
+            // The page with `meta`, then the one with the Exif item.
+            assert!(
+                read_bytes.get() <= 2 * 4096,
+                "read {} bytes",
+                read_bytes.get()
+            );
+        }
+    }
+
+    #[test]
+    fn reads_the_position_from_idat() {
+        let payload = exif_payload();
+        let location = iloc(1, &[(3, payload.len() as u32)]);
+        let idat = bx(b"idat", &[&[0; 3][..], &payload].concat());
+        assert_eq!(probe(with_exif([location, idat].concat())).geo, paris());
+    }
+
+    #[test]
+    fn an_exif_item_it_cannot_follow_is_unknown() {
+        assert_eq!(probe(with_exif(Vec::new())).geo, Geo::Unknown);
+        let split = iloc(0, &[(10, 20), (40, 20)]);
+        assert_eq!(probe(with_exif(split)).geo, Geo::Unknown);
+    }
+
+    #[test]
+    fn a_bad_exif_location_keeps_the_size() {
+        for extent in [(u32::MAX, 100), (u32::MAX, 0), (0, u32::MAX), (0, 2)] {
+            let meta = probe(with_exif(iloc(0, &[extent])));
+            assert_eq!((meta.width, meta.height, meta.geo), (3024, 4032, Geo::None));
+        }
     }
 
     #[test]

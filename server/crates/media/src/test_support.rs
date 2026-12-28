@@ -7,7 +7,10 @@ use std::{
     rc::Rc,
 };
 
-use crate::probe::SNIFF_LEN;
+use crate::{
+    geo::{Geo, GeoPoint},
+    probe::SNIFF_LEN,
+};
 
 /// A [`Cursor`] that adds every byte it returns to a shared counter.
 pub struct CountingReader {
@@ -49,4 +52,76 @@ pub fn tiff(orientation: u16) -> Vec<u8> {
     data.extend(orientation.to_be_bytes());
     data.extend([0, 0, 0, 0, 0, 0]);
     data
+}
+
+/// A TIFF structure of orientation 6 with a GPS directory. Angles are degrees,
+/// minutes and seconds, as fractions.
+pub struct GpsTiff {
+    pub little_endian: bool,
+    pub latitude_ref: u8,
+    pub latitude: [(u32, u32); 3],
+    pub longitude_ref: u8,
+    pub longitude: [(u32, u32); 3],
+}
+
+/// 48.8584° N, 2.2945° E.
+pub const PARIS: GpsTiff = GpsTiff {
+    little_endian: false,
+    latitude_ref: b'N',
+    latitude: [(48, 1), (51, 1), (3024, 100)],
+    longitude_ref: b'E',
+    longitude: [(2, 1), (17, 1), (402, 10)],
+};
+
+/// The position in [`PARIS`].
+pub fn paris() -> Geo {
+    Geo::At(GeoPoint::from_degrees(48.8584, 2.2945).unwrap())
+}
+
+impl GpsTiff {
+    pub fn build(&self) -> Vec<u8> {
+        const GPS_IFD: u32 = 38;
+        const LATITUDE: u32 = 92;
+        const LONGITUDE: u32 = 116;
+        let short = |value: u16| {
+            if self.little_endian {
+                value.to_le_bytes()
+            } else {
+                value.to_be_bytes()
+            }
+        };
+        let long = |value: u32| {
+            if self.little_endian {
+                value.to_le_bytes()
+            } else {
+                value.to_be_bytes()
+            }
+        };
+        let entry = |tag: u16, kind: u16, count: u32, value: [u8; 4]| {
+            [&short(tag)[..], &short(kind), &long(count), &value].concat()
+        };
+        let [o0, o1] = short(6);
+
+        let mut data = if self.little_endian {
+            b"II*\0".to_vec()
+        } else {
+            b"MM\0*".to_vec()
+        };
+        data.extend(long(8));
+        data.extend(short(2));
+        data.extend(entry(0x0112, 3, 1, [o0, o1, 0, 0]));
+        data.extend(entry(0x8825, 4, 1, long(GPS_IFD)));
+        data.extend([0; 4]);
+        data.extend(short(4));
+        data.extend(entry(1, 2, 2, [self.latitude_ref, 0, 0, 0]));
+        data.extend(entry(2, 5, 3, long(LATITUDE)));
+        data.extend(entry(3, 2, 2, [self.longitude_ref, 0, 0, 0]));
+        data.extend(entry(4, 5, 3, long(LONGITUDE)));
+        data.extend([0; 4]);
+        for (numerator, denominator) in self.latitude.into_iter().chain(self.longitude) {
+            data.extend(long(numerator));
+            data.extend(long(denominator));
+        }
+        data
+    }
 }

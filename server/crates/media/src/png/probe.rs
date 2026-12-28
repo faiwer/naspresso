@@ -1,12 +1,13 @@
-//! PNG: size from IHDR, PQ or HLG from cICP, orientation from eXIf, animation
-//! from acTL. All come before the image data.
+//! PNG: size from IHDR, PQ or HLG from cICP, orientation and position from
+//! eXIf, animation from acTL. An eXIf after the image data isn't looked for:
+//! getting there takes a read per IDAT chunk.
 
 use std::io::{self, BufReader, Read, Seek};
 
 use crate::{
     bytes::{invalid_data, read_array, read_u32, skip},
     cicp::hdr_from_transfer,
-    exif::{read_orientation, upright},
+    exif::{Exif, read_exif, upright},
     metadata::{Hdr, ImageMetadata},
 };
 
@@ -32,7 +33,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
     skip(reader, len - 8 + CRC_LEN)?;
 
     let mut hdr = Hdr::None;
-    let mut orientation = 1;
+    let mut exif = Exif::NONE;
     let mut animated = false;
     loop {
         let (len, kind) = chunk_header(reader)?;
@@ -43,7 +44,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
                 skip(reader, len - 4 + CRC_LEN)?;
             }
             b"eXIf" => {
-                orientation = read_orientation(reader, len)?;
+                exif = read_exif(reader, len)?;
                 skip(reader, CRC_LEN)?;
             }
             b"acTL" if len >= 4 => {
@@ -56,12 +57,13 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
         }
     }
 
-    let (width, height) = upright((width, height), orientation);
+    let (width, height) = upright((width, height), exif.orientation);
     Ok(ImageMetadata {
         width,
         height,
         hdr,
         animated,
+        geo: exif.geo,
     })
 }
 
@@ -72,7 +74,7 @@ fn chunk_header(reader: &mut impl Read) -> io::Result<(u64, [u8; 4])> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{page_reader, tiff};
+    use crate::test_support::{PARIS, page_reader, paris, tiff};
 
     fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let len = u32::try_from(body.len()).unwrap();
@@ -122,6 +124,15 @@ mod tests {
         let (mut reader, _) = page_reader(png(800, 600, &[pq, exif]));
         let meta = read(&mut reader).unwrap();
         assert_eq!((meta.width, meta.height, meta.hdr), (600, 800, Hdr::Pq));
+    }
+
+    #[test]
+    fn reads_the_exif_position() {
+        let exif = chunk(b"eXIf", &PARIS.build());
+        let pq = chunk(b"cICP", &[9, 16, 0, 1]);
+        let (mut reader, _) = page_reader(png(800, 600, &[exif, pq]));
+        let meta = read(&mut reader).unwrap();
+        assert_eq!((meta.width, meta.hdr, meta.geo), (600, Hdr::Pq, paris()));
     }
 
     #[test]

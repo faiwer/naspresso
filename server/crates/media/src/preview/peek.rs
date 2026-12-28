@@ -135,7 +135,7 @@ fn probe_bytes(name: &Path, bytes: &[u8]) -> Result<Probe, PreviewError> {
 
 #[cfg(test)]
 mod tests {
-    use crate::Hdr;
+    use crate::{Geo, Hdr};
 
     use super::*;
 
@@ -234,6 +234,7 @@ mod tests {
                 height,
                 hdr: Hdr::None,
                 animated,
+                geo: Geo::None,
             }),
         }
     }
