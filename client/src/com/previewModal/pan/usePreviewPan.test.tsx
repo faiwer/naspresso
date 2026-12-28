@@ -251,8 +251,13 @@ describe("interrupting the spring", () => {
     const frame = await mount();
     await frame.panPastEdge();
     await advance();
+    const caught = springAt(260, 200, 1);
+
+    // The held finger keeps the picture past the edge for longer than the
+    // spring would have needed to finish.
     await frame.down(3, 200);
     await frame.settle();
+    frame.expectTransform(2, 200 + rubberBand(caught - 200, 400));
 
     // The tap never moved, but the picture must not stay past the edge.
     await frame.up(3, 200);
