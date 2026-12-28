@@ -14,7 +14,7 @@ type PreviewImagesArgs = {
   /** The map of previously successfully loaded images. */
   rememberedSources: Map<string, PreviewSource>;
   /** The key in the remembered sources. */
-  entryName: string;
+  entryPath: string;
   /** `performance.now()` of the last gesture or animation step. */
   lastMotionAt: { current: number };
   /** Report when the image is paintable. */
@@ -26,7 +26,7 @@ export const usePreviewImages = ({
   enabled,
   canUpgrade,
   rememberedSources,
-  entryName,
+  entryPath,
   lastMotionAt,
   onLoad,
 }: PreviewImagesArgs) => {
@@ -42,7 +42,7 @@ export const usePreviewImages = ({
 
     setImages((current) => {
       if (!current.selected) {
-        const remembered = rememberedSources.get(entryName);
+        const remembered = rememberedSources.get(entryPath);
         return {
           ...current,
           // If the image was already loaded & decoded (`remembered`) — use it.
@@ -79,17 +79,17 @@ export const usePreviewImages = ({
   const hasVisible = visible != null;
 
   // Update the map of previously successfully loaded images once we load a new
-  // one. It must be larger than the previous one of the same entryName.
+  // one. It must be larger than the previous one of the same entryPath.
   useAsyncLayoutEffect(() => {
     if (
       visible &&
       // Restoring a canvas means decoding and drawing the whole huge photo again.
       visible.renderer !== "hdrCanvas" &&
-      visible.edge > (rememberedSources.get(entryName)?.edge ?? -1)
+      visible.edge > (rememberedSources.get(entryPath)?.edge ?? -1)
     ) {
-      rememberedSources.set(entryName, visible);
+      rememberedSources.set(entryPath, visible);
     }
-  }, [visible, entryName]);
+  }, [visible, entryPath]);
 
   // Report when the image for this entry is paintable. It's used to unblock
   // another frames that are waiting for this one (center -> right -> left).

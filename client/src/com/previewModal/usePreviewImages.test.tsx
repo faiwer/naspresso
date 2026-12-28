@@ -46,7 +46,7 @@ describe("usePreviewImages", () => {
     expect(frame.view()).toEqual({ visible: canvas, pending: null });
 
     // Only the preview is safe to restore in a side frame later.
-    expect(frame.rememberedSources.get("photo.jpg")).toEqual(small);
+    expect(frame.rememberedSources.get("/photo.jpg")).toEqual(small);
   });
 });
 
@@ -68,7 +68,7 @@ const Probe = ({ desired, rememberedSources, onPromote }: ProbeProps) => {
     enabled: true,
     canUpgrade,
     rememberedSources,
-    entryName: "photo.jpg",
+    entryPath: "/photo.jpg",
     lastMotionAt: { current: -Infinity },
   });
 
@@ -93,7 +93,7 @@ const Probe = ({ desired, rememberedSources, onPromote }: ProbeProps) => {
 
 const mount = async (desired: PreviewSource) => {
   const rememberedSources = new Map<string, PreviewSource>([
-    ["photo.jpg", source(1024)],
+    ["/photo.jpg", source(1024)],
   ]);
   let promote = (): void => {
     throw new Error("probe is not mounted");
@@ -146,7 +146,7 @@ const Center = ({ initial, rememberedSources, onChange }: CenterProps) => {
     enabled: true,
     canUpgrade: true,
     rememberedSources,
-    entryName: "photo.jpg",
+    entryPath: "/photo.jpg",
     lastMotionAt: { current: -Infinity },
   });
 

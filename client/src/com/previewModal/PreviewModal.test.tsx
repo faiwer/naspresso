@@ -750,10 +750,11 @@ describe("PreviewModal actions", () => {
     const modal = await mount(false, true);
     // The next image has a different on-disk name from its decrypted filename.
     await modal.updateSession(({ files }) => ({
-      segments: ["album #1"],
-      files: files.map((file) =>
-        file.name === "c.jpg" ? { ...file, originalName: "sealed.npe" } : file,
-      ),
+      files: files.map((file) => ({
+        ...file,
+        location: "/album #1",
+        originalName: file.name === "c.jpg" ? "sealed.npe" : null,
+      })),
     }));
 
     const trigger = modal.actions();
@@ -1054,6 +1055,7 @@ const mount = async (
     kind: "file",
     name,
     originalName: null,
+    location: "/",
     size: 1000,
     mime,
     createdAt: null,
@@ -1069,7 +1071,6 @@ const mount = async (
 
   const initial: PreviewSession = {
     initialPos,
-    segments: [],
     unsupportedImageMimes,
     hasMore,
     isLoading: false,

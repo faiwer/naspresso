@@ -10,18 +10,12 @@ import styles from "./StorageThumbnails.module.css";
 
 type ThumbnailPreviewProps = {
   entry: StorageEntry;
-  /** The entry's path, like `/a/b/c.jpg`. */
-  file: string;
   /** Position in the feed. */
   index: number;
 };
 
 /** A folder or file icon, or the image's preview. */
-export const ThumbnailPreview = ({
-  entry,
-  file,
-  index,
-}: ThumbnailPreviewProps) => {
+export const ThumbnailPreview = ({ entry, index }: ThumbnailPreviewProps) => {
   if (entry.kind === "dir") {
     return (
       <div className={clsx(styles.icon, styles.folder)}>
@@ -38,12 +32,7 @@ export const ThumbnailPreview = ({
   }
   return (
     <div className={styles.frame}>
-      <ImagePreview
-        file={file}
-        image={entry.image}
-        index={index}
-        hasPreview={entry.hasPreview}
-      />
+      <ImagePreview file={entry} image={entry.image} index={index} />
     </div>
   );
 };

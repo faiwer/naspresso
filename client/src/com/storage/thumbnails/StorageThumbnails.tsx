@@ -1,4 +1,4 @@
-import { getOriginalEntryName } from "../../../api/storage";
+import { getEntryPath } from "../../../api/storage";
 import { range } from "../../../core/helpers/array";
 import {
   PreviewQueueProvider,
@@ -11,12 +11,10 @@ import { Thumbnail } from "./Thumbnail";
 import styles from "./StorageThumbnails.module.css";
 
 export const StorageThumbnails = ({
-  segments,
   entries,
   skeletons,
   scrollContainer,
   openImage,
-  encryption,
 }: StorageViewProps) => {
   const queue = usePreviewQueue(scrollContainer);
   return (
@@ -24,12 +22,10 @@ export const StorageThumbnails = ({
       <div className={styles.grid}>
         {entries.map((entry, index) => (
           <Thumbnail
-            key={getOriginalEntryName(entry)}
+            key={getEntryPath(entry)}
             entry={entry}
             index={index}
-            segments={segments}
             openImage={openImage}
-            encryption={encryption}
           />
         ))}
         {range(skeletons).map((index) => (

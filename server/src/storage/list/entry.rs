@@ -14,6 +14,7 @@ use super::{describe, page::HasPreview, sort::SortKey};
 /// `None` when `name` is gone or is no longer a plain file or directory.
 pub(super) fn read_entry(
     dir: &Path,
+    location: &str,
     sorted: &SortKey,
     has_preview: &HasPreview,
     key: Option<&::crypto::Key>,
@@ -24,10 +25,11 @@ pub(super) fn read_entry(
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e),
     };
-    to_entry(sorted, &meta, &path, has_preview, key)
+    to_entry(location, sorted, &meta, &path, has_preview, key)
 }
 
 fn to_entry(
+    location: &str,
     sorted: &SortKey,
     meta: &Metadata,
     path: &Path,
@@ -43,6 +45,7 @@ fn to_entry(
         Some((
             Entry::Dir(Dir {
                 name: sorted.disk_name.clone(),
+                location: location.to_owned(),
                 modified_at,
                 created_at,
             }),
@@ -53,6 +56,7 @@ fn to_entry(
         Some((
             Entry::File(File {
                 name: sorted.name.clone(),
+                location: location.to_owned(),
                 original_name: sorted.decoded.then(|| sorted.disk_name.clone()),
                 modified_at,
                 created_at,

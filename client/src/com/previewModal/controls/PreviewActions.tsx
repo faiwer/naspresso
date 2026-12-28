@@ -18,7 +18,6 @@ type PreviewActionsProps = {
   className: string;
   container: HTMLElement;
   file: StorageFile;
-  segments: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   informationOpen: boolean;
@@ -29,7 +28,6 @@ export const PreviewActions = ({
   className,
   container,
   file,
-  segments,
   open,
   onOpenChange,
   informationOpen,
@@ -56,7 +54,7 @@ export const PreviewActions = ({
             {
               key: "download",
               icon: <DownloadOutlined />,
-              label: <DownloadOriginalLink file={file} segments={segments} />,
+              label: <DownloadOriginalLink file={file} />,
             },
             {
               key: "information",
@@ -94,18 +92,10 @@ export const PreviewActions = ({
 
 type DownloadOriginalLinkProps = {
   file: StorageFile;
-  segments: string[];
 };
 
-const DownloadOriginalLink = ({
-  file,
-  segments,
-}: DownloadOriginalLinkProps) => (
-  <a
-    href={getEntryFileUrl(segments, file, file.originalName != null)}
-    download={file.name}
-    tabIndex={-1}
-  >
+const DownloadOriginalLink = ({ file }: DownloadOriginalLinkProps) => (
+  <a href={getEntryFileUrl(file)} download={file.name} tabIndex={-1}>
     Download original file
   </a>
 );

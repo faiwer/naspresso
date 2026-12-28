@@ -1,4 +1,4 @@
-import { joinPath } from "../core/helpers/path";
+import { joinPath, splitPath } from "../core/helpers/path";
 import {
   apiGet,
   buildApiUrl,
@@ -27,20 +27,20 @@ export const getFileUrl = (file: string, unlocked = false): string =>
     decode: unlocked || undefined,
   });
 
-/** Name on disk. A decoded file keeps that name in `originalName`. */
-export const getOriginalEntryName = (entry: StorageEntry): string =>
-  entry.kind === "file" ? (entry.originalName ?? entry.name) : entry.name;
+/** Path on disk inside `STORAGE`, e.g. `/a/b/c.jpg`. Unique per entry. */
+export const getEntryPath = (entry: StorageEntry): string =>
+  joinPath([...splitPath(entry.location), getOriginalEntryName(entry)]);
 
-/** {@link getFileUrl} for `entry` inside the directory given as `parentSegments`. */
-export const getEntryFileUrl = (
-  parentSegments: string[],
-  entry: StorageEntry,
-  unlocked = false,
-): string =>
+/** {@link getFileUrl} for `entry`, decoded when its name is. */
+export const getEntryFileUrl = (entry: StorageEntry): string =>
   getFileUrl(
-    joinPath([...parentSegments, getOriginalEntryName(entry)]),
-    entry.kind === "file" && !!entry.originalName && unlocked,
+    getEntryPath(entry),
+    entry.kind === "file" && entry.originalName != null,
   );
+
+/** Name on disk. A decoded file keeps that name in `originalName`. */
+const getOriginalEntryName = (entry: StorageEntry): string =>
+  entry.kind === "file" ? (entry.originalName ?? entry.name) : entry.name;
 
 type ListStorageOptions = Omit<ApiRequestOptions, "query"> & {
   /** `nextCursor` of the previous page; `null` for the first one. */

@@ -52,6 +52,7 @@ const photo = (
   kind: "file",
   name: "photo.jpg",
   originalName: null,
+  location: "/",
   size: 1000,
   mime: "image/jpeg",
   createdAt: null,

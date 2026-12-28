@@ -8,6 +8,9 @@ use serde::Serialize;
 #[derive(Serialize)]
 pub struct File {
     pub name: String,
+    /// Path of the directory the file is in, e.g. `/photos/paris`. `/` at the
+    /// top of `STORAGE`.
+    pub location: String,
     #[serde(with = "ts_milliseconds")]
     pub modified_at: DateTime<Utc>,
     /// `None` when the filesystem doesn't record it.

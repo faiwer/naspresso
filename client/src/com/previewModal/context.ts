@@ -8,8 +8,6 @@ export type PreviewSession = {
   files: StorageFile[];
   /** Index into `files`. */
   initialPos: number;
-  /** Directory that contains every file, as path segments. */
-  segments: string[];
   /** MIME types whose browser decode probe failed; use generated previews for them. */
   unsupportedImageMimes: ReadonlySet<string>;
   /** More files may follow the last one. */
@@ -22,8 +20,6 @@ export type OpenPreviewArgs = {
   files: StorageFile[];
   /** Index into `files`. */
   initialPos: number;
-  /** Directory that contains every file, used to build its download URL. */
-  segments: string[];
   /**
    * The user nears the last file. Answer through the {@link PreviewHandle}.
    * Without it, `files` is everything.

@@ -1,5 +1,6 @@
 import { useRef, useStableCallback } from "react";
 
+import { getEntryPath } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
 import { hasRunningTransform } from "../../core/helpers/animations";
 import { nullthrows } from "../../core/helpers/nullthrows";
@@ -186,9 +187,8 @@ export const PreviewStrip = ({
       {leftFile && (
         <PreviewFrame
           trace={trace}
-          key={leftFile.name}
+          key={getEntryPath(leftFile)}
           file={leftFile}
-          segments={session.segments}
           unsupportedImageMimes={session.unsupportedImageMimes}
           rememberedSources={rememberedSources}
           lastMotionAt={lastMotionAt}
@@ -207,9 +207,8 @@ export const PreviewStrip = ({
       )}
       <PreviewFrame
         trace={trace}
-        key={centerFile.name}
+        key={getEntryPath(centerFile)}
         file={centerFile}
-        segments={session.segments}
         unsupportedImageMimes={session.unsupportedImageMimes}
         rememberedSources={rememberedSources}
         lastMotionAt={lastMotionAt}
@@ -231,9 +230,8 @@ export const PreviewStrip = ({
       {rightFile && (
         <PreviewFrame
           trace={trace}
-          key={rightFile.name}
+          key={getEntryPath(rightFile)}
           file={rightFile}
-          segments={session.segments}
           unsupportedImageMimes={session.unsupportedImageMimes}
           rememberedSources={rememberedSources}
           lastMotionAt={lastMotionAt}
@@ -256,7 +254,6 @@ export const PreviewStrip = ({
         onClose={onClose}
         presets={pan.presets}
         file={centerFile}
-        segments={session.segments}
         container={controlsContainer}
       />
     </div>

@@ -3,6 +3,11 @@ import { z } from "zod";
 /** Fields every entry has. Timestamps are Unix milliseconds. */
 const StorageEntryBaseIo = z.object({
   name: z.string(),
+  /**
+   * Path of the folder the entry is in, e.g. `/photos/paris`; `/` for the root.
+   * For a folder it's the parent, not its own path.
+   */
+  location: z.string(),
   modifiedAt: z.number(),
   /** `null` when the filesystem doesn't record it. */
   createdAt: z.number().nullable(),

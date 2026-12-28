@@ -1,8 +1,7 @@
 import { getPreviewUrl } from "../../api/media";
-import { getEntryFileUrl, getOriginalEntryName } from "../../api/storage";
+import { getEntryFileUrl } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
 import { nullthrows } from "../../core/helpers/nullthrows";
-import { joinPath } from "../../core/helpers/path";
 import { shouldUseHdrCanvas } from "./hdrImage/shouldUseHdrCanvas";
 import {
   asDevicePixels,
@@ -13,7 +12,6 @@ import {
 import type { DevicePixelRatio, FitRelativeScale } from "./scales";
 
 type PickPreviewSourceArgs = {
-  segments: string[];
   allowOriginal: boolean;
   file: StorageFile;
   width: CssPixels;
@@ -23,7 +21,6 @@ type PickPreviewSourceArgs = {
 };
 
 export const pickPreviewSource = ({
-  segments,
   allowOriginal,
   file,
   width,
@@ -52,9 +49,8 @@ export const pickPreviewSource = ({
         // Without the original, stop at full resolution or the largest bucket.
         (!allowOriginal && (size >= longest || size === MAX_PREVIEW_SIZE))
       ) {
-        const path = joinPath([...segments, getOriginalEntryName(file)]);
         return {
-          url: getPreviewUrl(path, size),
+          url: getPreviewUrl(file, size),
           edge: asImagePixels(Math.min(size, longest)),
           renderer: "img",
         };
@@ -64,7 +60,7 @@ export const pickPreviewSource = ({
 
   // Use the original file.
   return {
-    url: getEntryFileUrl(segments, file, file.originalName != null /* npe */),
+    url: getEntryFileUrl(file),
     edge: longest,
     renderer: shouldUseHdrCanvas(file) ? "hdrCanvas" : "img",
   };

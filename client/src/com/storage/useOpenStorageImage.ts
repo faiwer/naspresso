@@ -1,5 +1,6 @@
 import { useStableCallback, useState } from "react";
 
+import { getEntryPath } from "../../api/storage";
 import type { StorageEntry, StorageFile } from "../../api/storage.io";
 import { useAsyncEffect } from "../../core/hooks/useAsyncEffect";
 import { useErrorToast } from "../../core/hooks/useErrorToast";
@@ -11,10 +12,9 @@ import type { StorageFeed } from "./useStorageFeed";
 
 /**
  * Opens `file` in the preview modal at its place among the images in `feed`,
- * and pages `feed` on as the preview nears its last image. `segments` is the
- * directory that contains them.
+ * and pages `feed` on as the preview nears its last image.
  */
-export const useOpenStorageImage = (segments: string[], feed: StorageFeed) => {
+export const useOpenStorageImage = (feed: StorageFeed) => {
   const { openPreviewModal } = usePreviewModalContextX();
   const [preview, setPreview] = useState<OpenPreview | null>(null);
 
@@ -69,12 +69,12 @@ export const useOpenStorageImage = (segments: string[], feed: StorageFeed) => {
 
   return useStableCallback(function openStorageImage(file: StorageFile) {
     const files = feed.items.filter(isPreviewImage);
-    const pos = files.findIndex((item) => item.name === file.name);
+    const path = getEntryPath(file);
+    const pos = files.findIndex((item) => getEntryPath(item) === path);
 
     const handle = openPreviewModal({
       files,
       initialPos: pos,
-      segments,
       onNearEnd: () => setPreview((prev) => prev && { ...prev, wanted: true }),
       onClose: () => setPreview(null),
     });

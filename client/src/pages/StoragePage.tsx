@@ -67,7 +67,6 @@ export const StoragePage = () => {
       )}
       {scrollContainer && (
         <StorageListing
-          segments={segments}
           feed={feed}
           mode={mode}
           scrollContainer={scrollContainer}

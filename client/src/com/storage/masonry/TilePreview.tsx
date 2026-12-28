@@ -10,13 +10,11 @@ import styles from "./StorageMasonry.module.css";
 
 type TilePreviewProps = {
   entry: StorageEntry;
-  /** The entry's path, like `/a/b/c.jpg`. */
-  file: string;
   /** Position in the feed. */
   index: number;
 };
 
-export const TilePreview = ({ entry, file, index }: TilePreviewProps) => {
+export const TilePreview = ({ entry, index }: TilePreviewProps) => {
   if (entry.kind === "dir") {
     return (
       <div className={clsx(styles.icon, styles.folder)}>
@@ -33,13 +31,5 @@ export const TilePreview = ({ entry, file, index }: TilePreviewProps) => {
       </div>
     );
   }
-  return (
-    <ImagePreview
-      file={file}
-      image={entry.image}
-      alt={entry.name}
-      index={index}
-      hasPreview={entry.hasPreview}
-    />
-  );
+  return <ImagePreview file={entry} image={entry.image} index={index} />;
 };

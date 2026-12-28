@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useRef, type CSSProperties, type RefObject } from "react";
 
+import { getEntryPath } from "../../api/storage";
 import type { StorageFile } from "../../api/storage.io";
 import {
   useAsyncEffect,
@@ -28,7 +29,6 @@ import styles from "./PreviewFrame.module.css";
 type PreviewFrameProps = {
   trace: PreviewTrace | null;
   file: StorageFile;
-  segments: string[];
   unsupportedImageMimes: ReadonlySet<string>;
   rememberedSources: Map<string, PreviewSource>;
   pixelRatio: DevicePixelRatio;
@@ -58,7 +58,6 @@ type PreviewFrameProps = {
 export const PreviewFrame = ({
   trace,
   file,
-  segments,
   unsupportedImageMimes,
   rememberedSources,
   pixelRatio,
@@ -78,13 +77,12 @@ export const PreviewFrame = ({
   onPointerUp,
   onPointerCancel,
 }: PreviewFrameProps) => {
-  const entryName = file.originalName ?? file.name;
-  const imageId = trace?.imageId(entryName) ?? null;
+  const entryPath = getEntryPath(file);
+  const imageId = trace?.imageId(entryPath) ?? null;
 
   const { visible, pending, onDecoded, onFailed, upgrading, failed } =
     usePreviewImages({
       desired: pickPreviewSource({
-        segments,
         allowOriginal: !unsupportedImageMimes.has(file.mime),
         file,
         width,
@@ -96,7 +94,7 @@ export const PreviewFrame = ({
       // No need to upgrade the offscreen-images.
       canUpgrade: side === "center",
       rememberedSources,
-      entryName,
+      entryPath,
       lastMotionAt,
       onLoad,
     });

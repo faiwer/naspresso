@@ -1,6 +1,5 @@
 use std::{io, path::Path, time::SystemTime};
 
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 
 use super::super::{Entry, EntryKind, StorageError, xattr::Pending};
@@ -16,10 +15,6 @@ pub struct ListPage {
     /// Metadata for files this page had to open. The caller stores it after
     /// returning the page; reading the page does not.
     pub pending: Vec<Pending>,
-    /// Whether `dir` sits inside an `.nped` directory, and whether that directory is open.
-    pub encryption: Encryption,
-    /// When an unlocked directory locks again. `None` unless `encryption` is [`Encryption::Unlocked`].
-    pub lock_at: Option<DateTime<Utc>>,
 }
 
 /// `none` outside an `.nped` directory. `locked` and `unlocked` say whether that directory is open.
@@ -53,28 +48,20 @@ impl EntryKey {
 /// (`.DS_Store`, `.apdisk`, `Thumbs.db`) are skipped. `after` doesn't have to
 /// exist anymore. `has_preview` is asked about image files, with their path
 /// and modification time, and may block. `pending` is the attributes to store
-/// for files this page opened.
+/// for files this page opened. `location` is the path of `dir` inside `STORAGE`,
+/// as every entry reports it.
 pub async fn list_dir(
     dir: &Path,
+    location: String,
     after: Option<EntryKey>,
     limit: usize,
-    encryption: Encryption,
-    lock_at: Option<DateTime<Utc>>,
     key: Option<::crypto::Key>,
     has_preview: impl Fn(&Path, SystemTime) -> bool + Send + 'static,
 ) -> Result<ListPage, StorageError> {
     let dir = dir.to_path_buf();
     // One blocking-pool handoff for the whole listing instead of one per syscall.
     tokio::task::spawn_blocking(move || {
-        list_dir_blocking(
-            &dir,
-            after,
-            limit,
-            encryption,
-            lock_at,
-            key.as_ref(),
-            &has_preview,
-        )
+        list_dir_blocking(&dir, &location, after, limit, key.as_ref(), &has_preview)
     })
     .await
     .map_err(|e| StorageError::Io(io::Error::other(e)))?
@@ -84,10 +71,9 @@ pub(super) type HasPreview = dyn Fn(&Path, SystemTime) -> bool;
 
 pub(super) fn list_dir_blocking(
     dir: &Path,
+    location: &str,
     after: Option<EntryKey>,
     limit: usize,
-    encryption: Encryption,
-    lock_at: Option<DateTime<Utc>>,
     key: Option<&::crypto::Key>,
     has_preview: &HasPreview,
 ) -> Result<ListPage, StorageError> {
@@ -106,7 +92,8 @@ pub(super) fn list_dir_blocking(
     while entries.len() < limit
         && let Some(sorted) = remaining.next()
     {
-        if let Some((entry, record)) = entry::read_entry(dir, &sorted, has_preview, key)? {
+        if let Some((entry, record)) = entry::read_entry(dir, location, &sorted, has_preview, key)?
+        {
             if let Some(record) = record {
                 pending.push(record);
             }
@@ -119,7 +106,5 @@ pub(super) fn list_dir_blocking(
         has_more: remaining.next().is_some(),
         total,
         pending,
-        encryption,
-        lock_at,
     })
 }

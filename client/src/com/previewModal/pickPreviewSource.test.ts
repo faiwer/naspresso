@@ -84,6 +84,7 @@ const file: StorageFile = {
   kind: "file",
   name: "photo.jpg",
   originalName: null,
+  location: "/",
   size: 1000,
   mime: "image/jpeg",
   createdAt: null,
@@ -105,5 +106,4 @@ const pick = (
     zoom: asFitRelativeScale(zoom),
     file: source,
     allowOriginal,
-    segments: [],
   });

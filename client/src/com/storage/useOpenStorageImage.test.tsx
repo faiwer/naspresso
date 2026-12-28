@@ -24,7 +24,16 @@ describe("useOpenStorageImage", () => {
     const args = hook.args();
     expect(names(args.files)).toEqual(["a.jpg", "b.jpg"]);
     expect(args.initialPos).toBe(1);
-    expect(args.segments).toEqual(["photos"]);
+  });
+
+  it("tells apart images with the same name in different folders", async () => {
+    const paris = { ...image("a"), location: "/paris" };
+    const rome = { ...image("a"), location: "/rome" };
+    const hook = await mount([paris, rome]);
+
+    // Matching by name alone would open the Paris one.
+    await hook.openFile(rome);
+    expect(hook.args().initialPos).toBe(1);
   });
 
   it("ends right away when the feed has nothing more", async () => {
@@ -160,13 +169,15 @@ const mount = async (
   const args = () => nullthrows(openPreviewModal.mock.lastCall)[0];
   const update = (patch: Partial<StorageFeed>) =>
     act(() => current().setFeed((prev) => ({ ...prev, ...patch })));
+  const openFile = (file: StorageFile) => act(() => current().openImage(file));
 
   return {
     feed,
     handle,
     args,
     update,
-    open: (name: string) => act(() => current().openImage(image(name))),
+    openFile,
+    open: (name: string) => openFile(image(name)),
     nearEnd: () => act(() => args().onNearEnd?.()),
     /** One page arrives: loading, then its entries. */
     loadPage: async (
@@ -201,7 +212,7 @@ type ProbeProps = {
 
 const Probe = ({ initialFeed, onRender }: ProbeProps) => {
   const [feed, setFeed] = useState(initialFeed);
-  const openImage = useOpenStorageImage(["photos"], feed);
+  const openImage = useOpenStorageImage(feed);
 
   useAsyncLayoutEffect(() => onRender({ openImage, setFeed }));
 
@@ -235,6 +246,7 @@ const names = (files: StorageFile[]) => files.map((file) => file.name);
 const dir = (name: string): StorageEntry => ({
   kind: "dir",
   name,
+  location: "/photos",
   modifiedAt: 0,
   createdAt: null,
 });
@@ -242,6 +254,7 @@ const dir = (name: string): StorageEntry => ({
 const doc = (name: string): StorageFile => ({
   kind: "file",
   name: `${name}.pdf`,
+  location: "/photos",
   originalName: null,
   size: 1000,
   mime: "application/pdf",

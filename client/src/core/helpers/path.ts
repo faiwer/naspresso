@@ -7,3 +7,7 @@ export const getExtension = (name: string): string => {
 /** `["a", "b"]` → `/a/b`; `[]` → `/`. */
 export const joinPath = (segments: string[]): string =>
   "/" + segments.join("/");
+
+/** Reverses {@link joinPath}: `/a/b` → `["a", "b"]`; `/` → `[]`. */
+export const splitPath = (path: string): string[] =>
+  path.split("/").filter(Boolean);

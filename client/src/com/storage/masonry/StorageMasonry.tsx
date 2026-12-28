@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 
-import { getOriginalEntryName } from "../../../api/storage";
+import { getEntryPath } from "../../../api/storage";
 import { rootFontSize } from "../../../core/helpers/browser";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { updateIfChanged } from "../../../core/helpers/object";
@@ -23,12 +23,10 @@ import { Tile } from "./Tile";
 import styles from "./StorageMasonry.module.css";
 
 export const StorageMasonry = ({
-  segments,
   entries,
   skeletons,
   scrollContainer,
   openImage,
-  encryption,
 }: StorageViewProps) => {
   const queue = usePreviewQueue(scrollContainer);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -81,12 +79,10 @@ export const StorageMasonry = ({
           <div key={col} className={styles.column}>
             {column.map(({ entry, index }) => (
               <Tile
-                key={getOriginalEntryName(entry)}
+                key={getEntryPath(entry)}
                 entry={entry}
                 index={index}
-                segments={segments}
                 openImage={openImage}
-                encryption={encryption}
               />
             ))}
             {(skeletonSlots[col] ?? []).map((index) => (

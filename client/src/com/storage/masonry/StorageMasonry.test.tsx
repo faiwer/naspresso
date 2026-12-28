@@ -38,17 +38,16 @@ it.each([
       await act(() => {
         root.render(
           <StorageMasonry
-            segments={[]}
             entries={["First", "Second"].map((name) => ({
               kind: "dir",
               name,
+              location: "/",
               modifiedAt: 0,
               createdAt: null,
             }))}
             skeletons={0}
             scrollContainer={host}
             openImage={() => {}}
-            encryption="none"
           />,
         );
       });

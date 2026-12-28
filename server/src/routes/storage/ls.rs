@@ -72,10 +72,9 @@ pub async fn ls(
     let previews = state.previews.clone();
     let page = storage::list_dir(
         &dir,
+        storage::to_location(&query.path),
         after,
         limit,
-        opened.encryption,
-        opened.lock_at,
         opened.key,
         move |path, modified| previews.is_fresh(path, modified),
     )
@@ -97,7 +96,7 @@ pub async fn ls(
         items: page.entries,
         next_cursor,
         total: page.total,
-        encryption: page.encryption,
-        lock_at: page.lock_at,
+        encryption: opened.encryption,
+        lock_at: opened.lock_at,
     }))
 }

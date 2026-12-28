@@ -32,7 +32,6 @@ type PreviewControlsProps = {
   isLoading: boolean;
   presets: ZoomPresetControls;
   file: StorageFile;
-  segments: string[];
   onNavigate: (delta: -1 | 1) => void;
   onClose: () => void;
   /** Target for the React portal. Why? In terms of HTML it should say outside
@@ -55,7 +54,6 @@ const PreviewControlsImpl = ({
   isLoading,
   presets,
   file,
-  segments,
   onNavigate,
   onClose,
   container,
@@ -127,7 +125,6 @@ const PreviewControlsImpl = ({
             className={clsx(styles.button, styles.actions)}
             container={container}
             file={file}
-            segments={segments}
             open={actionsOpen}
             onOpenChange={setActionsOpen}
             informationOpen={informationOpen}

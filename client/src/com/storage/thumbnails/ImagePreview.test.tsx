@@ -2,6 +2,7 @@ import { createRoot, useState } from "react";
 import { act } from "react/testing";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import type { ImageMetadata, StorageFile } from "../../../api/storage.io";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { PreviewModalOpenContext } from "../../previewModal/context";
 import { ImagePreview as MasonryPreview } from "../masonry/ImagePreview";
@@ -43,8 +44,8 @@ const mount = async () => {
         <PreviewQueueProvider queue={queue}>
           <div>
             <button onClick={() => setOpen(!open)} />
-            <MasonryPreview {...preview} file="/masonry.jpg" alt="" />
-            <ThumbnailPreview {...preview} file="/thumbnail.jpg" />
+            <MasonryPreview file={file} image={image} index={0} />
+            <ThumbnailPreview file={file} image={image} index={0} />
           </div>
         </PreviewQueueProvider>
       </PreviewModalOpenContext.Provider>
@@ -59,8 +60,22 @@ const mount = async () => {
   };
 };
 
-const preview = {
-  image: { width: 800, height: 800, hdr: "none" as const, animated: false },
-  index: 0,
+const image: ImageMetadata = {
+  width: 800,
+  height: 800,
+  hdr: "none",
+  animated: false,
+};
+
+const file: StorageFile = {
+  kind: "file",
+  name: "photo.jpg",
+  location: "/",
+  originalName: null,
+  size: 1000,
+  mime: "image/jpeg",
+  createdAt: null,
+  modifiedAt: 0,
   hasPreview: true,
+  image,
 };

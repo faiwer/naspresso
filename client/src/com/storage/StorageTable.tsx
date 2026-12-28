@@ -1,7 +1,7 @@
 import { Skeleton, Table, type TableColumnsType } from "antd";
 import { Link } from "react-router";
 
-import { getOriginalEntryName, getEntryFileUrl } from "../../api/storage";
+import { getEntryFileUrl, getEntryPath } from "../../api/storage";
 import { range } from "../../core/helpers/array";
 import { formatDateTime } from "../../core/helpers/date";
 import { getExtension } from "../../core/helpers/path";
@@ -13,26 +13,18 @@ import { isPreviewImage } from "./useOpenStorageImage";
 import styles from "./StorageTable.module.css";
 
 export const StorageTable = ({
-  segments,
   entries,
   skeletons,
   openImage,
-  encryption,
 }: StorageViewProps) => {
   const rows: Row[] = entries.map((entry) => ({
-    key: getOriginalEntryName(entry),
+    key: getEntryPath(entry),
     isSkeleton: false,
     name: entry.name,
     ext: entry.kind === "file" ? getExtension(entry.name) : "",
     createdAt: entry.createdAt,
-    to:
-      entry.kind === "dir"
-        ? routes.storage([...segments, getOriginalEntryName(entry)])
-        : null,
-    href:
-      entry.kind === "file"
-        ? getEntryFileUrl(segments, entry, encryption === "unlocked")
-        : null,
+    to: entry.kind === "dir" ? routes.storage(getEntryPath(entry)) : null,
+    href: entry.kind === "file" ? getEntryFileUrl(entry) : null,
     onPreview: isPreviewImage(entry) ? () => openImage(entry) : null,
   }));
   for (const index of range(skeletons)) {

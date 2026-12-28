@@ -11,8 +11,6 @@ import { STORAGE_PAGE_SIZE, type StorageFeed } from "./useStorageFeed";
 import type { StorageViewMode } from "./viewMode";
 
 type StorageListingProps = {
-  /** The listed directory as path segments; empty for the root. */
-  segments: string[];
   mode: StorageViewMode;
   /** The element the listing scrolls in; more is loaded as it nears the bottom. */
   scrollContainer: HTMLElement;
@@ -24,12 +22,11 @@ type StorageListingProps = {
  * directory for its whole life: remount it (`key`) to list another.
  */
 export const StorageListing = ({
-  segments,
   mode,
   scrollContainer,
   feed,
 }: StorageListingProps) => {
-  const openImage = useOpenStorageImage(segments, feed);
+  const openImage = useOpenStorageImage(feed);
   const View = VIEWS[mode];
   const skeletons = !feed.isLoading
     ? 0
@@ -40,12 +37,10 @@ export const StorageListing = ({
   return (
     <>
       <View
-        segments={segments}
         entries={feed.items}
         skeletons={skeletons}
         scrollContainer={scrollContainer}
         openImage={openImage}
-        encryption={feed.encryption}
       />
       {feed.error && <ErrorToast error={feed.error} onRetry={feed.retry} />}
       {/* Unmounted while a page loads, so each page gets a fresh observer. */}

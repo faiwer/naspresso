@@ -758,6 +758,7 @@ const mount = async (pixelRatio = 1) => {
     kind: "file",
     name,
     originalName: null,
+    location: "/",
     size: 1000,
     mime: "image/jpeg",
     createdAt: null,

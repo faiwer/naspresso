@@ -297,7 +297,6 @@ const mount = async (
           handle = openPreviewModal({
             files: [file],
             initialPos: 0,
-            segments: [],
             onNearEnd: paged ? onNearEnd : undefined,
             onClose,
           });
@@ -368,6 +367,7 @@ const file: StorageFile = {
   kind: "file",
   name: "photo.jpg",
   originalName: null,
+  location: "/",
   size: 1000,
   mime: "image/jpeg",
   createdAt: null,

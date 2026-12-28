@@ -57,7 +57,7 @@ export const usePreviewSession = () => {
       // The user managed to click twice before `requestFullscreen` resolved.
       if (active.current) return null;
 
-      const { files, initialPos, segments, onNearEnd, onClose } = args;
+      const { files, initialPos, onNearEnd, onClose } = args;
       nullthrows(files[initialPos], "File not found");
 
       const fullscreen = requestPreviewFullscreen(
@@ -72,7 +72,6 @@ export const usePreviewSession = () => {
           unsupportedImageMimes: null,
           files,
           initialPos,
-          segments,
           hasMore: onNearEnd != null,
           isLoading: false,
         },

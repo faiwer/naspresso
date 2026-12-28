@@ -15,6 +15,12 @@ pub async fn resolve(root: &Path, path: &str) -> Result<PathBuf, StorageError> {
     Ok(resolved)
 }
 
+/// The one spelling of a directory path that [`resolve`] accepted: `a/b/` is
+/// `/a/b`, and the root is `/`.
+pub fn to_location(path: &str) -> String {
+    format!("/{}", path.trim_matches('/'))
+}
+
 /// Leading and trailing slashes are ignored; empty, `.` and `..` segments are
 /// rejected rather than normalized.
 fn join(root: &Path, path: &str) -> Result<PathBuf, StorageError> {
@@ -73,6 +79,14 @@ mod tests {
             join(root, "/a/.hidden").unwrap(),
             Path::new("/srv/a/.hidden")
         );
+    }
+
+    #[test]
+    fn a_location_has_one_spelling() {
+        assert_eq!(to_location(""), "/");
+        assert_eq!(to_location("/"), "/");
+        assert_eq!(to_location("a/b/"), "/a/b");
+        assert_eq!(to_location("/a/b"), "/a/b");
     }
 
     #[test]

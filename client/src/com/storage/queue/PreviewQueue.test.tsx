@@ -3,6 +3,7 @@ import { act } from "react/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getPreviewSrcSet } from "../../../api/media";
+import type { StorageFile } from "../../../api/storage.io";
 import { range } from "../../../core/helpers/array";
 import { nullthrows } from "../../../core/helpers/nullthrows";
 import { Image } from "../../image/Image";
@@ -83,6 +84,20 @@ type TileSpec = {
   hasPreview?: boolean;
 };
 
+/** An image at the top of `STORAGE`, from a path like `/a.jpg`. */
+const rootFile = (filePath: string): StorageFile => ({
+  kind: "file",
+  name: filePath.slice(1),
+  location: "/",
+  originalName: null,
+  size: 1000,
+  mime: "image/jpeg",
+  createdAt: null,
+  modifiedAt: 0,
+  hasPreview: false,
+  image: { width: 80, height: 80, hdr: "none", animated: false },
+});
+
 const Tile = ({ tile }: { tile: TileSpec }) => {
   const ref = useRef<HTMLDivElement>(null);
   const job = usePreviewJob(
@@ -96,7 +111,7 @@ const Tile = ({ tile }: { tile: TileSpec }) => {
       <Image
         width={80}
         height={80}
-        srcSet={getPreviewSrcSet(tile.filePath)}
+        srcSet={getPreviewSrcSet(rootFile(tile.filePath))}
         enabled={job.enabled}
         onLoad={job.onLoad}
         onError={job.onError}

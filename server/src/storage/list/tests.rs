@@ -38,9 +38,24 @@ impl Drop for TempDir {
 }
 
 fn list(dir: &Path, after: Option<EntryKey>, limit: usize) -> Result<ListPage, StorageError> {
-    list_dir_blocking(dir, after, limit, Encryption::None, None, None, &|_, _| {
-        false
-    })
+    list_dir_blocking(dir, "/", after, limit, None, &|_, _| false)
+}
+
+#[test]
+fn every_entry_has_the_location_of_the_listed_dir() {
+    let tmp = TempDir::new("location");
+    tmp.dir("paris").file("img.txt");
+
+    let page = list_dir_blocking(&tmp.0, "/photos", None, 10, None, &|_, _| false).unwrap();
+    let locations: Vec<_> = page
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            Entry::Dir(dir) => (dir.name.as_str(), dir.location.as_str()),
+            Entry::File(file) => (file.name.as_str(), file.location.as_str()),
+        })
+        .collect();
+    assert_eq!(locations, [("paris", "/photos"), ("img.txt", "/photos")]);
 }
 
 #[test]
@@ -55,16 +70,7 @@ fn an_opened_npe_name_is_shown_decoded() {
     fs::write(tmp.0.join("readme.txt"), b"x").unwrap();
     fs::write(tmp.0.join("zz.npe"), b"x").unwrap();
 
-    let page = list_dir_blocking(
-        &tmp.0,
-        None,
-        10,
-        Encryption::None,
-        None,
-        Some(&key),
-        &|_, _| false,
-    )
-    .unwrap();
+    let page = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();
     let note = file(&page, "note.txt");
     assert_eq!(note.original_name.as_deref(), Some(disk.as_str()));
     let readme = file(&page, "readme.txt");
@@ -87,16 +93,7 @@ fn an_opened_npe_image_is_probed_through_its_plaintext() {
     let broken = ::crypto::encrypt_filename(&key, "bad.gif").unwrap();
     fs::write(tmp.0.join(&broken), b"not an npe").unwrap();
 
-    let page = list_dir_blocking(
-        &tmp.0,
-        None,
-        10,
-        Encryption::None,
-        None,
-        Some(&key),
-        &|_, _| false,
-    )
-    .unwrap();
+    let page = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();
 
     let image = file(&page, "tiny.gif");
     assert_eq!(image.mime, "image/gif");
@@ -121,32 +118,14 @@ fn an_unlocked_npe_keeps_its_extension_mime_and_seals_a_record() {
         contents: [5; 32],
     };
     write_npe(&tmp.0, &key, "hello.txt", b"hello");
-    let page = list_dir_blocking(
-        &tmp.0,
-        None,
-        10,
-        Encryption::None,
-        None,
-        Some(&key),
-        &|_, _| false,
-    )
-    .unwrap();
+    let page = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();
     assert_eq!(file(&page, "hello.txt").mime, "text/plain");
     assert_eq!(page.pending.len(), 1);
     assert_eq!(page.pending[0].bytes.len(), 49);
     assert_eq!(page.pending[0].bytes[0], 1);
     crate::storage::write_records(page.pending);
 
-    let again = list_dir_blocking(
-        &tmp.0,
-        None,
-        10,
-        Encryption::None,
-        None,
-        Some(&key),
-        &|_, _| false,
-    )
-    .unwrap();
+    let again = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();
     assert!(again.pending.is_empty());
     assert_eq!(file(&again, "hello.txt").mime, "text/plain");
 }

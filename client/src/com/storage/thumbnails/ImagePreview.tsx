@@ -1,7 +1,8 @@
 import { useRef, type CSSProperties } from "react";
 
 import { getPreviewSrcSet } from "../../../api/media";
-import type { ImageMetadata } from "../../../api/storage.io";
+import { getEntryPath } from "../../../api/storage";
+import type { ImageMetadata, StorageFile } from "../../../api/storage.io";
 import { Image } from "../../image/Image";
 import { useIsPreviewModalOpen } from "../../previewModal/context";
 import { usePreviewJob } from "../queue/usePreviewJob";
@@ -9,25 +10,25 @@ import { usePreviewJob } from "../queue/usePreviewJob";
 import styles from "./StorageThumbnails.module.css";
 
 type ImagePreviewProps = {
-  file: string;
+  file: StorageFile;
+  /** `file.image`, known to be present. */
   image: ImageMetadata;
   /** Position in the feed. */
   index: number;
-  hasPreview: boolean;
 };
 
 /**
  * The preview in a box shaped like the image's headers; a placeholder until it
  * loads, or for good when the server can't make one.
  */
-export const ImagePreview = ({
-  file,
-  image,
-  index,
-  hasPreview,
-}: ImagePreviewProps) => {
+export const ImagePreview = ({ file, image, index }: ImagePreviewProps) => {
   const ref = useRef<HTMLDivElement>(null);
-  const preview = usePreviewJob(ref, file, index, hasPreview);
+  const preview = usePreviewJob(
+    ref,
+    getEntryPath(file),
+    index,
+    file.hasPreview,
+  );
   const paused = useIsPreviewModalOpen();
 
   return (

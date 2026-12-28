@@ -1,9 +1,16 @@
+import { splitPath } from "./helpers/path";
+
 export const routes = {
   home: () => "/",
-  /** A directory of `STORAGE`, given as path segments. Spaces are written as `+`. */
-  storage: (segments: string[] = []) =>
+  /**
+   * A directory of `STORAGE`, given as a path like `/a/b` or as its segments.
+   * Neither is URL-encoded. Spaces are written as `+`.
+   */
+  storage: (location: string[] | string = []) =>
     STORAGE_URL +
-    segments.map((segment) => "/" + encodeSegment(segment)).join(""),
+    (typeof location === "string" ? splitPath(location) : location)
+      .map((segment) => "/" + encodeSegment(segment))
+      .join(""),
 };
 
 /**
