@@ -11,6 +11,7 @@
 
 .message {
   margin: 0.25rem 0 0.5rem;
+  overflow-wrap: anywhere;
 }
 
 .message:last-child {

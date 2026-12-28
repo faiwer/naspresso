@@ -36,6 +36,7 @@ const ALERT_STYLES: Partial<Record<"root" | "icon", CSSProperties>> = {
     alignItems: "center",
     "--ant-alert-with-description-padding": "0.5rem 2rem 0.5rem 0rem",
     width: "max-content",
+    maxWidth: "100%",
   },
   icon: { marginInlineEnd: "2rem" },
 };
