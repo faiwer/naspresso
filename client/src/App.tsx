@@ -1,11 +1,11 @@
 import { App as AntdApp } from "antd";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import { LoginForm } from "./com/me/LoginForm";
 import { MeProvider } from "./com/me/MeProvider";
 import { withMe } from "./com/me/withMe";
 import { PreviewModalProvider } from "./com/previewModal/PreviewModalProvider";
-import { HomePage } from "./pages/HomePage";
+import { routes } from "./core/routes";
 import { StoragePage } from "./pages/StoragePage";
 
 export const App = () => (
@@ -14,7 +14,10 @@ export const App = () => (
       <BrowserRouter>
         <PreviewModalProvider>
           <Routes>
-            <Route path="/" element={<HomePageWithMe />} />
+            <Route
+              path={routes.home()}
+              element={<Navigate to={routes.storage()} replace />}
+            />
             <Route path="/storage/*" element={<StoragePageWithMe />} />
           </Routes>
         </PreviewModalProvider>
@@ -23,5 +26,4 @@ export const App = () => (
   </AntdApp>
 );
 
-const HomePageWithMe = withMe(HomePage, LoginForm);
 const StoragePageWithMe = withMe(StoragePage, LoginForm);
