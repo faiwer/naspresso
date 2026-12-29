@@ -1,0 +1,21 @@
+services:
+  db:
+    image: imresamu/postgis:17-3.5
+    container_name: naspresso-postgres
+    environment:
+      POSTGRES_USER: naspresso
+      POSTGRES_PASSWORD: naspresso
+      POSTGRES_DB: naspresso
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - naspresso-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U naspresso -d naspresso"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  naspresso-pg-data:
