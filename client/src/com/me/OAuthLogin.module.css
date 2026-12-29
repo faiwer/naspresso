@@ -1,0 +1,13 @@
+/* Keeps the place while the providers load, so the centered form doesn't jump. */
+.root {
+  display: flow-root;
+  min-height: 5.875rem;
+}
+
+.divider {
+  margin: 1rem 0 0.5rem;
+}
+
+.providers {
+  justify-content: center;
+}

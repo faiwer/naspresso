@@ -19,13 +19,13 @@ export const OAuthReturnHandler = () => {
 
     if (error != null) {
       notification.error({
-        title: "Couldn't connect the account",
+        title: "Authorization failed",
         description: ERRORS[error] ?? ERRORS.failed,
         placement: "bottomRight",
       });
     } else {
       notification.success({
-        title: "Account connected",
+        title: SUCCESSES[success ?? ""] ?? "Done",
         placement: "bottomRight",
       });
     }
@@ -48,8 +48,17 @@ const readOutcome = () => {
   return { success: params.get(SUCCESS_PARAM), error: params.get(ERROR_PARAM) };
 };
 
-/** Mirrors `FlowOutcome` in `server/src/routes/oauth/return_to_app.rs`. */
+// Both mirror `FlowOutcome` in `server/src/routes/oauth/return_to_app.rs`.
+const SUCCESSES: Record<string, string> = {
+  logged_in: "Signed in",
+  linked: "Account connected",
+};
+
 const ERRORS: Record<string, string> = {
+  not_linked:
+    "This account isn't connected to any user. Sign in with your password and connect it in the settings.",
+  banned:
+    "This account is disabled. Contact the administrator if you think that's a mistake.",
   link_taken: "This account is already connected to another user.",
   denied: "You cancelled the request.",
   bad_state: "The request has expired. Please try again.",

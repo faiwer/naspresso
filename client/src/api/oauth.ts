@@ -39,15 +39,20 @@ export const deleteOAuthLink = (
     options,
   );
 
+/** Sign in with an account, or connect it to the signed-in user. */
+export type OAuthIntent = "login" | "link";
+
 /**
- * Leaves the app for the provider's page, to connect an account to the signed-in
- * user. The browser comes back to the current URL with the outcome in the query;
- * see `OAuthReturnHandler`.
+ * Leaves the app for the provider's page. The browser comes back to the current
+ * URL with the outcome in the query; see `OAuthReturnHandler`.
  */
-export const startOAuthLink = (provider: OAuthProviderId): void => {
+export const startOAuth = (
+  provider: OAuthProviderId,
+  intent: OAuthIntent,
+): void => {
   const returnTo = location.pathname + location.search;
   location.assign(
-    buildApiUrl(`/oauth/${provider}/start`, { intent: "link", returnTo }),
+    buildApiUrl(`/oauth/${provider}/start`, { intent, returnTo }),
   );
 };
 

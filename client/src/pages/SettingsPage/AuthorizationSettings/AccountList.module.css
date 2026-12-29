@@ -18,9 +18,6 @@
 }
 
 .providers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
   /* Aligns the icons, not their round backgrounds, with the title. */
   margin-left: -0.6875rem;
 }

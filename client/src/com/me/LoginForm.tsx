@@ -8,6 +8,7 @@ import { Center } from "../layout/Center";
 import { Frame } from "../layout/Frame";
 import { PageTitle } from "../layout/PageTitle";
 import { useMeContextX } from "./context";
+import { OAuthLogin } from "./OAuthLogin";
 
 import styles from "./LoginForm.module.css";
 
@@ -72,6 +73,8 @@ export const LoginForm = () => {
           >
             Sign in
           </Button>
+
+          <OAuthLogin />
         </Form>
       </Center>
     </Frame>
