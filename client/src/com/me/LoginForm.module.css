@@ -1,0 +1,16 @@
+.form {
+  width: 20rem;
+  max-width: 100%;
+}
+
+.logo {
+  display: block;
+  width: 6rem;
+  height: 6rem;
+  margin: 0 auto 2.5rem;
+}
+
+/* An error under the last field takes up the field's own bottom margin. */
+.submit {
+  margin-top: 0.5rem;
+}

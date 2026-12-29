@@ -1,6 +1,7 @@
 import { App as AntdApp } from "antd";
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { LoginForm } from "./com/me/LoginForm";
 import { MeProvider } from "./com/me/MeProvider";
 import { withMe } from "./com/me/withMe";
 import { PreviewModalProvider } from "./com/previewModal/PreviewModalProvider";
@@ -21,8 +22,6 @@ export const App = () => (
     </MeProvider>
   </AntdApp>
 );
-
-const LoginForm = () => <b>LOGIN: todo</b>;
 
 const HomePageWithMe = withMe(HomePage, LoginForm);
 const StoragePageWithMe = withMe(StoragePage, LoginForm);

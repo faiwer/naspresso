@@ -3,17 +3,21 @@ import { Link } from "react-router";
 
 import { routes } from "../../core/routes";
 import { IconButton } from "../core/IconButton";
+import { IconLink } from "../core/IconLink";
 import { useMeContextX } from "../me/context";
+import { UserMenu } from "../me/UserMenu";
 import { Gap } from "./Gap";
 
 import styles from "./AppRow.module.css";
 
 /**
- * The app-wide top row: the brand link and the account controls, which appear once the
- * user is loaded.
+ * The app-wide top row: the brand link, then the search and the user menu, or a
+ * login link when nobody is signed in. Only the brand shows while the user is
+ * unknown.
  */
 export const AppRow = () => {
-  const { isLoading } = useMeContextX();
+  const { me, isLoading, error } = useMeContextX();
+  const isSignedOut = !me && !isLoading && !error;
 
   return (
     <header className={styles.root}>
@@ -22,13 +26,20 @@ export const AppRow = () => {
         NASpresso
       </Link>
       <Gap />
-      {!isLoading && (
+      {me && (
         <>
           {/* TODO: open the search. */}
           <IconButton icon={<SearchOutlined />} label="Search" size="medium" />
-          {/* TODO: log in, and show the user menu once there is a session. */}
-          <IconButton icon={<UserOutlined />} label="Log in" size="medium" />
+          <UserMenu />
         </>
+      )}
+      {isSignedOut && (
+        <IconLink
+          icon={<UserOutlined />}
+          label="Log in"
+          size="medium"
+          to={routes.home()}
+        />
       )}
     </header>
   );
