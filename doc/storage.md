@@ -19,23 +19,26 @@
 Each item is either a directory or a file. `kind` is `dir` or `file`.
 
 ```json
-{ "kind": "dir", "name": "photos", "modified_at": 1710000000000, "created_at": null }
+{ "kind": "dir", "name": "photos", "location": "/a/b/c", "modified_at": 1710000000000, "created_at": null }
 ```
 
 ```json
 {
   "kind": "file",
   "name": "img.jpg",
+  "location": "/a/b/c",
   "modified_at": 1710000000000,
   "created_at": 1710000000000,
   "size": 12345,
   "mime": "image/jpeg",
-  "image": { "width": 4032, "height": 3024, "hdr": "none", "animated": false },
+  "image": { "width": 4032, "height": 3024, "hdr": "none", "animated": false, "geo": { "lat": 48.85837, "lng": 2.29448, "country": "FR" } },
   "has_preview": true
 }
 ```
 
-`modified_at` and `created_at` are Unix milliseconds. `created_at` is `null` when the filesystem has no birth time. `size` is bytes. `image` is present only when the file's headers were read as an image: upright pixel size, how it carries HDR (`none`, `unknown`, `gain_map`, `pq`, `hlg`, `fake`), and whether it has frames. `has_preview` is true when that image data is present and a preview bundle for this version of the file is already on disk, so asking for a thumbnail will not wait on a render.
+`location` is the path of the directory the item is in, inside `STORAGE`. For a directory that is its parent, not its own path. It is `/` at the top of `STORAGE`, and otherwise has a leading slash and no trailing one. Its names are the ones on disk.
+
+`modified_at` and `created_at` are Unix milliseconds. `created_at` is `null` when the filesystem has no birth time. `size` is bytes. `image` is present only when the file's headers were read as an image: upright pixel size, how it carries HDR (`none`, `unknown`, `gain_map`, `pq`, `hlg`, `fake`), whether it has frames, and where it was taken. `geo` is the position from EXIF in degrees, `none` without one, or `unknown` when the file has EXIF that is too costly to read in a listing. Its `country` is a two-letter code looked up from the position on every listing, not cached, and `null` outside any country. `has_preview` is true when that image data is present and a preview bundle for this version of the file is already on disk, so asking for a thumbnail will not wait on a render.
 
 ### What gets listed
 
