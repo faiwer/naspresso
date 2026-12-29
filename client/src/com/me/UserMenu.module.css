@@ -1,0 +1,11 @@
+.name {
+  display: flex;
+  align-items: center;
+}
+
+/* The same box as antd gives to the icons of the items below. */
+.icon {
+  min-width: 0.875rem;
+  margin-inline-end: 0.5rem;
+  font-size: 0.75rem;
+}

@@ -24,18 +24,29 @@ vi.mock("antd", () => ({
   Dropdown: ({ children, menu }: DropdownProps) => (
     <>
       {children}
-      {menu.items.map(({ key, label, onClick }) => (
-        <button key={key} role="menuitem" onClick={onClick}>
-          {label}
-        </button>
-      ))}
+      {menu.items.map(({ key, type, label, onClick }) =>
+        type ? (
+          <p key={key ?? type}>{label}</p>
+        ) : (
+          <button key={key} role="menuitem" onClick={onClick}>
+            {label}
+          </button>
+        ),
+      )}
     </>
   ),
 }));
 
 type DropdownProps = {
   children: ReactNode;
-  menu: { items: { key: string; label: string; onClick: () => void }[] };
+  menu: {
+    items: {
+      key?: string;
+      type?: "group" | "divider";
+      label?: ReactNode;
+      onClick?: () => void;
+    }[];
+  };
 };
 
 const bob: Me = {
@@ -90,6 +101,11 @@ describe("AppRow", () => {
     const host = await mount({ me: null, isLoading: false, error });
     expect(findControl(host, "Log in")).toBeNull();
     expect(findControl(host, "Search")).toBeNull();
+  });
+
+  it("shows whose account it is", async () => {
+    const host = await mount({ me: bob, isLoading: false, error: null });
+    expect(host.textContent).toContain("Bob");
   });
 
   it("logs a signed-in user out from the menu", async () => {

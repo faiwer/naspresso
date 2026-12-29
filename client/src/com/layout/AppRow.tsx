@@ -30,7 +30,7 @@ export const AppRow = () => {
         <>
           {/* TODO: open the search. */}
           <IconButton icon={<SearchOutlined />} label="Search" size="medium" />
-          <UserMenu />
+          <UserMenu me={me} />
         </>
       )}
       {isSignedOut && (

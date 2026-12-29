@@ -2,13 +2,20 @@ import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
 import { Dropdown } from "antd";
 
 import { logout } from "../../api/auth";
+import type { Me } from "../../api/auth.io";
 import { useAsync } from "../../core/hooks/useAsync";
 import { useErrorToast } from "../../core/hooks/useErrorToast";
 import { IconButton } from "../core/IconButton";
 import { useMeContextX } from "./context";
 
+import styles from "./UserMenu.module.css";
+
+type UserMenuProps = {
+  me: Me;
+};
+
 /** The profile button of a signed-in user, with the account actions in a menu. */
-export const UserMenu = () => {
+export const UserMenu = ({ me }: UserMenuProps) => {
   const { setMe } = useMeContextX();
 
   const [signOut, isSigningOut, error] = useAsync(async () => {
@@ -25,6 +32,17 @@ export const UserMenu = () => {
       destroyOnHidden
       menu={{
         items: [
+          {
+            key: "name",
+            type: "group",
+            label: (
+              <span className={styles.name}>
+                <UserOutlined className={styles.icon} />
+                {me.name}
+              </span>
+            ),
+          },
+          { type: "divider" },
           {
             key: "logout",
             icon: <LogoutOutlined />,
