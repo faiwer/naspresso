@@ -23,9 +23,9 @@ pub(super) async fn lock(
     response.headers_mut().insert(
         header::SET_COOKIE,
         set_cookie(
+            &state.config,
             &crypto::encode_cookie_name(&body.path),
             "",
-            &state.config.api_prefix,
             0,
         )?,
     );

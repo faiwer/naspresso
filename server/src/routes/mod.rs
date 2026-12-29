@@ -1,5 +1,6 @@
 //! HTTP handlers, one module per area.
 
+mod auth;
 mod cookie;
 mod crypto;
 mod detach;

@@ -1,10 +1,34 @@
-use sqlx::PgPool;
+use serde::Serialize;
+use sqlx::{FromRow, PgPool};
 
 use super::{
     Permissions, UserError,
     password::hash_password,
     validate::{check_password, parse_email, parse_login, parse_name},
 };
+
+#[derive(Serialize, FromRow)]
+pub struct User {
+    pub id: i32,
+    pub login: String,
+    pub name: String,
+    pub email: Option<String>,
+    /// Raw bits of [`Permissions`].
+    permissions: i32,
+}
+
+impl User {
+    pub fn has_permission(&self, permission: Permissions) -> bool {
+        Permissions::from_bits_retain(self.permissions).contains(permission)
+    }
+}
+
+#[derive(FromRow)]
+pub struct Credentials {
+    #[sqlx(flatten)]
+    pub user: User,
+    pub password_hash: String,
+}
 
 /// Raw input for [`create_user`], which validates it.
 pub struct NewUser<'a> {
@@ -45,6 +69,37 @@ pub async fn find_id_by_login(pool: &PgPool, login: &str) -> Result<i32, UserErr
         .fetch_optional(pool)
         .await?
         .ok_or(UserError::NotFound)
+}
+
+pub async fn find_user(pool: &PgPool, user_id: i32) -> Result<Option<User>, sqlx::Error> {
+    sqlx::query_as("SELECT id, login, name, email, permissions FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+}
+
+/// `identifier` is a login or an email, in any case. At most one user matches,
+/// since a login can't contain `@`.
+pub async fn find_credentials(
+    pool: &PgPool,
+    identifier: &str,
+) -> Result<Option<Credentials>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT id, login, name, email, permissions, password_hash \
+         FROM users \
+         WHERE LOWER(login) = LOWER($1) OR email = LOWER($1)",
+    )
+    .bind(identifier)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn record_sign_in(pool: &PgPool, user_id: i32) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET last_login_at = now() WHERE id = $1")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 pub async fn set_password(pool: &PgPool, user_id: i32, password: &str) -> Result<(), UserError> {

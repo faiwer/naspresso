@@ -7,6 +7,10 @@ mod store;
 mod validate;
 
 pub use error::UserError;
+pub use password::verify_password;
 pub use permissions::Permissions;
-pub use store::{NewUser, create_user, find_id_by_login, set_password};
+pub use store::{
+    NewUser, User, create_user, find_credentials, find_id_by_login, find_user, record_sign_in,
+    set_password,
+};
 pub use validate::{check_password, parse_email, parse_login, parse_name};

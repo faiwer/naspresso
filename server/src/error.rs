@@ -9,7 +9,8 @@ use serde::Serialize;
 use thiserror::Error;
 
 use crate::{
-    cancel::Cancelled, crypto::CryptoError, preview::PreviewCacheError, storage::StorageError,
+    auth::AuthError, cancel::Cancelled, crypto::CryptoError, preview::PreviewCacheError,
+    storage::StorageError,
 };
 
 /// Code sent to the client. The variant name is the wire value (`"WrongPassword"`).
@@ -26,6 +27,9 @@ pub enum ClientErrorCode {
     InvalidSize,
     CannotDecrypt,
     BadRequest,
+    Unauthorized,
+    WrongCredentials,
+    AccountDisabled,
     NotFound,
     RangeNotSupported,
     UnsupportedMediaType,
@@ -60,6 +64,16 @@ pub enum AppError {
         message: String,
     },
 
+    /// Nobody is signed in.
+    #[error("sign in first")]
+    Unauthorized,
+
+    #[error("wrong login or password")]
+    WrongCredentials,
+
+    #[error("this account is disabled")]
+    AccountDisabled,
+
     #[error("not found")]
     NotFound,
 
@@ -93,6 +107,8 @@ impl AppError {
     fn status(&self) -> StatusCode {
         match self {
             AppError::BadRequest { .. } => StatusCode::BAD_REQUEST,
+            AppError::Unauthorized | AppError::WrongCredentials => StatusCode::UNAUTHORIZED,
+            AppError::AccountDisabled => StatusCode::FORBIDDEN,
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::RangeNotSupported => StatusCode::RANGE_NOT_SATISFIABLE,
             AppError::UnsupportedMediaType(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -106,6 +122,9 @@ impl AppError {
     fn code(&self) -> ClientErrorCode {
         match self {
             AppError::BadRequest { code, .. } => *code,
+            AppError::Unauthorized => ClientErrorCode::Unauthorized,
+            AppError::WrongCredentials => ClientErrorCode::WrongCredentials,
+            AppError::AccountDisabled => ClientErrorCode::AccountDisabled,
             AppError::NotFound => ClientErrorCode::NotFound,
             AppError::RangeNotSupported => ClientErrorCode::RangeNotSupported,
             AppError::UnsupportedMediaType(_) => ClientErrorCode::UnsupportedMediaType,
@@ -129,6 +148,19 @@ impl AppError {
 impl From<sqlx::Error> for AppError {
     fn from(err: sqlx::Error) -> Self {
         AppError::Internal(err.into())
+    }
+}
+
+impl From<AuthError> for AppError {
+    fn from(err: AuthError) -> Self {
+        match err {
+            AuthError::WrongCredentials => AppError::WrongCredentials,
+            AuthError::AccountDisabled => AppError::AccountDisabled,
+            AuthError::Hash(_)
+            | AuthError::Interrupted(_)
+            | AuthError::Token(_)
+            | AuthError::Database(_) => AppError::Internal(err.into()),
+        }
     }
 }
 
@@ -212,7 +244,8 @@ impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         // The body stays generic for internal errors so implementation details don't leak.
         if let AppError::Internal(ref err) = self {
-            tracing::error!(error = %err, "internal server error");
+            // `:#` adds the causes.
+            tracing::error!(error = format!("{err:#}"), "internal server error");
         }
 
         let status = self.status();

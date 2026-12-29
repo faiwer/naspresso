@@ -22,7 +22,13 @@ pub struct Config {
     pub api_prefix: String,
     /// Key that seals an unlocked password key into the `npe.` cookie.
     /// `NPE_SEAL_KEY` env var: standard base64 of exactly 32 bytes.
-    pub npe_seal_key: NpeSealKey,
+    pub npe_seal_key: SecretKey,
+    /// Key that signs session tokens. `JWT_SECRET` env var, in the same format as
+    /// `NPE_SEAL_KEY`. Changing it signs everybody out.
+    pub jwt_secret: SecretKey,
+    /// Whether browsers reach the server over HTTPS, which marks cookies `Secure`.
+    /// `HTTPS` env var: `true` or `false`.
+    pub https: bool,
     /// Postgres to connect to. `DATABASE_URL` env var:
     /// `postgres://user:password@host:port/database`.
     pub database_url: DatabaseUrl,
@@ -48,9 +54,9 @@ pub struct Config {
 
 /// 32-byte server key. `Debug` redacts it.
 #[derive(Clone)]
-pub struct NpeSealKey([u8; 32]);
+pub struct SecretKey([u8; 32]);
 
-impl NpeSealKey {
+impl SecretKey {
     #[cfg(test)]
     pub(crate) fn for_test() -> Self {
         Self([0; 32])
@@ -61,9 +67,9 @@ impl NpeSealKey {
     }
 }
 
-impl std::fmt::Debug for NpeSealKey {
+impl std::fmt::Debug for SecretKey {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("NpeSealKey(..)")
+        formatter.write_str("SecretKey(..)")
     }
 }
 
@@ -119,7 +125,9 @@ impl Config {
             host: parse_env("HOST")?,
             port: parse_env("PORT")?,
             api_prefix: api_prefix(&parse_env::<String>("API_PREFIX")?)?,
-            npe_seal_key: npe_seal_key(&parse_env::<String>("NPE_SEAL_KEY")?)?,
+            npe_seal_key: secret_key("NPE_SEAL_KEY", &parse_env::<String>("NPE_SEAL_KEY")?)?,
+            jwt_secret: secret_key("JWT_SECRET", &parse_env::<String>("JWT_SECRET")?)?,
+            https: parse_env("HTTPS")?,
             database_url: parse_env("DATABASE_URL")?,
             database_max_connections: parse_env("DATABASE_MAX_CONNECTIONS")?,
             storage: parse_dir_env("STORAGE")?,
@@ -137,7 +145,9 @@ impl Config {
             host: "127.0.0.1".into(),
             port: 0,
             api_prefix: "/api".into(),
-            npe_seal_key: NpeSealKey::for_test(),
+            npe_seal_key: SecretKey::for_test(),
+            jwt_secret: SecretKey::for_test(),
+            https: false,
             database_url: "postgres://localhost/unused".parse().unwrap(),
             database_max_connections: NonZeroU32::MIN,
             storage,
@@ -184,20 +194,20 @@ fn api_prefix(raw: &str) -> Result<String, ConfigError> {
     Ok(trimmed.trim_end_matches('/').to_owned())
 }
 
-fn npe_seal_key(raw: &str) -> Result<NpeSealKey, ConfigError> {
+fn secret_key(var: &'static str, raw: &str) -> Result<SecretKey, ConfigError> {
     let bytes = STANDARD
         .decode(raw.trim())
         .map_err(|error| ConfigError::InvalidValue {
-            var: "NPE_SEAL_KEY",
+            var,
             source: Box::new(error),
         })?;
     let bytes: [u8; 32] = bytes
         .try_into()
         .map_err(|bytes: Vec<u8>| ConfigError::InvalidValue {
-            var: "NPE_SEAL_KEY",
+            var,
             source: format!("must decode to 32 bytes, got {}", bytes.len()).into(),
         })?;
-    Ok(NpeSealKey(bytes))
+    Ok(SecretKey(bytes))
 }
 
 /// Read and parse a required env var. Unset and blank both count as missing.
@@ -265,13 +275,13 @@ mod tests {
 
     #[test]
     fn accepts_32_bytes_of_standard_base64() {
-        let key = npe_seal_key("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=").unwrap();
+        let key = secret_key("KEY", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=").unwrap();
         assert_eq!(key.as_bytes().len(), 32);
     }
 
     #[test]
-    fn rejects_a_seal_key_of_the_wrong_length() {
-        assert!(npe_seal_key("YQ==").is_err());
-        assert!(npe_seal_key("not base64").is_err());
+    fn rejects_a_secret_key_of_the_wrong_length() {
+        assert!(secret_key("KEY", "YQ==").is_err());
+        assert!(secret_key("KEY", "not base64").is_err());
     }
 }

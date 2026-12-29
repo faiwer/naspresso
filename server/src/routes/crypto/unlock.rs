@@ -71,9 +71,9 @@ pub(super) async fn unlock(
     response.headers_mut().insert(
         header::SET_COOKIE,
         set_cookie(
+            &state.config,
             &crypto::encode_cookie_name(&body.path),
             &value,
-            &state.config.api_prefix,
             COOKIE_MAX_AGE,
         )?,
     );

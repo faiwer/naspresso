@@ -3,6 +3,7 @@ use config::Config;
 use state::AppState;
 use tokio::{net::TcpListener, signal};
 
+mod auth;
 mod cancel;
 mod commands;
 mod config;

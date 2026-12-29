@@ -1,6 +1,6 @@
 # NASpresso
 
-- `server/` — Rust server on axum (`cargo run`, listens on `HOST`:`PORT` and serves the `STORAGE` directory; `API_PREFIX` and `NPE_SEAL_KEY` are required too, e.g. in `server/.env`)
+- `server/` — Rust server on axum (`cargo run`, listens on `HOST`:`PORT` and serves the `STORAGE` directory; `API_PREFIX`, `NPE_SEAL_KEY`, `JWT_SECRET` and `HTTPS` are required too, e.g. in `server/.env`)
 - `client/` — Vite + TypeScript (`npm run dev -w client`)
 - [Storage](doc/storage.md) — how `GET /storage/ls` builds a page, and how preview bundles are cached
 - [Platforms](doc/platforms.md) — macOS and Linux today; what FreeBSD and Windows still need
@@ -11,6 +11,7 @@
 
 - `brew install pkgconf libde265 dav1d cmake`
 - `docker compose up -d` starts Postgres; `server/.env` needs `DATABASE_URL` and `DATABASE_MAX_CONNECTIONS`
+- `openssl rand -base64 32` makes a value for `NPE_SEAL_KEY` or `JWT_SECRET`; `HTTPS` is `true` when browsers open the site over HTTPS, else `false`
 - `cargo run`
 - `cargo run -- user create-admin` creates an admin; `cargo run -- user set-password <login>` resets a password
 

@@ -1,18 +1,19 @@
 use axum::http::HeaderValue;
 
-use crate::error::AppError;
+use crate::{config::Config, error::AppError};
 
-/// `Set-Cookie` for `name` on `path`. `max_age` of `0` tells the browser to drop it.
+/// `Set-Cookie` for `name` on the API path. `max_age` of `0` tells the browser to drop it.
 pub(crate) fn set_cookie(
+    config: &Config,
     name: &str,
     value: &str,
-    path: &str,
     max_age: i64,
 ) -> Result<HeaderValue, AppError> {
     let cookie = cookie::Cookie::build((name, value))
         .http_only(true)
         .same_site(cookie::SameSite::Lax)
-        .path(path)
+        .secure(config.https)
+        .path(&config.api_prefix)
         .max_age(cookie::time::Duration::seconds(max_age))
         .build();
     HeaderValue::from_str(&cookie.to_string())
@@ -32,6 +33,8 @@ pub(crate) fn cookie_value<'a>(header: &'a str, name: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     #[test]
@@ -43,11 +46,25 @@ mod tests {
 
     #[test]
     fn zero_max_age_clears_the_cookie() {
-        let header = set_cookie("npe.abc", "", "/api", 0).unwrap();
+        let config = Config::for_test(PathBuf::new(), PathBuf::new());
+        let header = set_cookie(&config, "npe.abc", "", 0).unwrap();
         let text = header.to_str().unwrap();
         assert!(text.starts_with("npe.abc="));
         assert!(text.contains("Max-Age=0"));
         assert!(text.contains("Path=/api"));
         assert!(text.contains("HttpOnly"));
+    }
+
+    #[test]
+    fn a_cookie_is_secure_only_over_https() {
+        let mut config = Config::for_test(PathBuf::new(), PathBuf::new());
+        let is_secure = |config: &Config| {
+            let header = set_cookie(config, "name", "value", 60).unwrap();
+            header.to_str().unwrap().contains("Secure")
+        };
+        assert!(!is_secure(&config));
+
+        config.https = true;
+        assert!(is_secure(&config));
     }
 }

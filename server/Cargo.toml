@@ -20,6 +20,7 @@ crypto = { path = "crates/crypto" }
 dotenvy = "0.15.7"
 getrandom = { version = "0.4.3", features = ["std"] }
 infer = "0.22.0"
+jsonwebtoken = { version = "10.3.0", default-features = false, features = ["rust_crypto"] }
 libc = "0.2.191"
 media = { path = "crates/media" }
 mime_guess = "2.0.5"
@@ -41,3 +42,6 @@ opt-level = 3
 # `"*"` covers only dependencies, not workspace members.
 [profile.dev.package.media]
 opt-level = 3
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
