@@ -1,8 +1,5 @@
-use std::time::Duration;
-
 use anyhow::Context;
 use config::Config;
-use sqlx::postgres::PgPoolOptions;
 use state::AppState;
 use tokio::{net::TcpListener, signal};
 
@@ -10,21 +7,23 @@ mod cancel;
 mod commands;
 mod config;
 mod crypto;
+mod db;
 mod error;
 mod preview;
 mod routes;
 mod state;
 mod storage;
 mod telemetry;
+mod user;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
-    if args.next().as_deref() == Some("crypto") {
-        return commands::crypto(args).await;
+    match args.next().as_deref() {
+        Some("crypto") => commands::crypto(args).await,
+        Some("user") => commands::user(args).await,
+        _ => serve().await,
     }
-
-    serve().await
 }
 
 async fn serve() -> anyhow::Result<()> {
@@ -34,19 +33,7 @@ async fn serve() -> anyhow::Result<()> {
     telemetry::init();
     media::preload_countries();
 
-    let pool = PgPoolOptions::new()
-        .max_connections(config.database_max_connections.get())
-        .acquire_timeout(Duration::from_secs(5))
-        .connect_with(config.database_url.connect_options().clone())
-        .await
-        .context("connecting to Postgres (DATABASE_URL)")?;
-    tracing::info!("postgres pool ready");
-
-    sqlx::migrate!("./migrations")
-        .run(&pool)
-        .await
-        .context("running migrations")?;
-    tracing::info!("migrations applied");
+    let pool = db::connect(&config).await?;
 
     let (host, port) = (config.host.as_str(), config.port);
     let listener = TcpListener::bind((host, port))

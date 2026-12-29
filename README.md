@@ -12,6 +12,7 @@
 - `brew install pkgconf libde265 dav1d cmake`
 - `docker compose up -d` starts Postgres; `server/.env` needs `DATABASE_URL` and `DATABASE_MAX_CONNECTIONS`
 - `cargo run`
+- `cargo run -- user create-admin` creates an admin; `cargo run -- user set-password <login>` resets a password
 
 ### Client
 
