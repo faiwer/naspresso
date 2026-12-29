@@ -15,12 +15,20 @@ export class LoginForm {
   identifierError: Locator;
   passwordError: Locator;
 
+  private page: Page;
+
   constructor(page: Page) {
+    this.page = page;
     this.identifier = findField(page, "identifier");
     this.password = findField(page, "password");
     this.submit = findSubmit(page);
     this.identifierError = findFieldError(page, "identifier");
     this.passwordError = findFieldError(page, "password");
+  }
+
+  /** `provider` is a label, like "Google". */
+  oauthButton(provider: string): Locator {
+    return this.page.getByRole("button", { name: `Sign in with ${provider}` });
   }
 
   /** `identifier` is a login or an email. */

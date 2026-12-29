@@ -2,7 +2,7 @@ import {
   CACHE_DIR,
   CLIENT_URL,
   DATABASE_URL,
-  OAUTH_PORT,
+  OAUTH_URL,
   SERVER_PORT,
   STORAGE_DIR,
 } from "./env";
@@ -19,7 +19,7 @@ export const serverEnv: Record<string, string> = {
   PUBLIC_URL: CLIENT_URL,
   NPE_SEAL_KEY: Buffer.alloc(32, 1).toString("base64"),
   JWT_SECRET: Buffer.alloc(32, 2).toString("base64"),
-  OAUTH_ENDPOINT_BASE: `http://127.0.0.1:${OAUTH_PORT}`,
+  OAUTH_ENDPOINT_BASE: OAUTH_URL,
   DATABASE_URL,
   DATABASE_MAX_CONNECTIONS: "5",
   STORAGE: STORAGE_DIR,

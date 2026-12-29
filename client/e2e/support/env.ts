@@ -9,6 +9,7 @@ export const OAUTH_PORT = 3902;
 
 export const CLIENT_URL = `http://127.0.0.1:${CLIENT_PORT}`;
 export const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}`;
+export const OAUTH_URL = `http://127.0.0.1:${OAUTH_PORT}`;
 
 /** Emptied before every run. */
 export const DATABASE_URL =
