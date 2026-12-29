@@ -19,3 +19,20 @@ export const findFieldError = (scope: Locator | Page, id: string): Locator =>
  */
 export const findSubmit = (scope: Locator | Page): Locator =>
   scope.locator("button[type=submit]");
+
+/**
+ * Clicks `submit` and waits for the answer from `path`. Without it a check for
+ * an error can pass on the previous one, which stays in the DOM while it fades
+ * out, and the test goes on before the form is sent.
+ */
+export const submitForm = async (
+  submit: Locator,
+  path: string,
+): Promise<void> => {
+  await Promise.all([
+    submit
+      .page()
+      .waitForResponse((response) => new URL(response.url()).pathname === path),
+    submit.click(),
+  ]);
+};

@@ -10,4 +10,9 @@ export class TopBar {
     this.account = page.getByRole("button", { name: "Account" });
     this.menu = page.getByRole("menu");
   }
+
+  async logOut(): Promise<void> {
+    await this.account.click();
+    await this.menu.getByRole("menuitem", { name: "Log out" }).click();
+  }
 }

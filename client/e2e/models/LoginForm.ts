@@ -1,6 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { findField, findFieldError, findSubmit } from "../support/forms";
+import {
+  findField,
+  findFieldError,
+  findSubmit,
+  submitForm,
+} from "../support/forms";
 
 /** Shown at any URL while nobody is signed in. */
 export class LoginForm {
@@ -22,6 +27,11 @@ export class LoginForm {
   async signIn(identifier: string, password: string): Promise<void> {
     await this.identifier.fill(identifier);
     await this.password.fill(password);
-    await this.submit.click();
+    await this.send();
+  }
+
+  /** Submits what is already in the fields. */
+  async send(): Promise<void> {
+    await submitForm(this.submit, "/api/auth/login");
   }
 }

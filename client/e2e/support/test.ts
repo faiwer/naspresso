@@ -1,6 +1,7 @@
 import { test as base } from "@playwright/test";
 
 import { LoginForm } from "../models/LoginForm";
+import { PasswordForm } from "../models/PasswordForm";
 import { TopBar } from "../models/TopBar";
 import { CHROMIUM_PATH } from "./env";
 
@@ -21,10 +22,12 @@ const baseTest = CHROMIUM_PATH
 /** Playwright's `test` with the page models as fixtures. */
 export const test = baseTest.extend<Models>({
   loginForm: ({ page }, use) => use(new LoginForm(page)),
+  passwordForm: ({ page }, use) => use(new PasswordForm(page)),
   topBar: ({ page }, use) => use(new TopBar(page)),
 });
 
 type Models = {
   loginForm: LoginForm;
+  passwordForm: PasswordForm;
   topBar: TopBar;
 };

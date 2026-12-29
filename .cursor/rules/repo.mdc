@@ -48,9 +48,10 @@ it. Inspect with `git diff` / `git show`.
   handier. Run scripts in the sandbox; one that has to leave it is fine too,
   but must go through the user's approval prompt. A script must fail when a text
   to replace isn't found exactly as many times as expected.
-- Edit Rust code with the edit tools only. An inline script that contains a
-  multi-line Rust function signature triggers an approval prompt, even in the
-  sandbox.
+- Never end a heredoc's opening line with `&&`: Cursor misreads the script and
+  asks for approval, even in the sandbox. Put the next command on the same line,
+  `python3 - <<'EOF' && npm test`, or start it on a new line after the closing
+  `EOF`.
 - Don't mix edits with commands that need to leave the sandbox, because the
   approval covers the whole command.
 

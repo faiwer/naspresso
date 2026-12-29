@@ -20,7 +20,7 @@ test("a user signs in with their login after two failed attempts", async ({
 
   // An unknown login gets the same answer, which doesn't reveal who has an
   // account.
-  await loginForm.submit.click();
+  await loginForm.send();
   await expect(loginForm.passwordError).toHaveText("Wrong login or password.");
 
   // The right credentials open the page that was asked for.
