@@ -115,6 +115,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn only_a_signed_in_user_changes_their_password() {
+        let request = Request::post("/auth/me/password")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(r#"{"current_password":"a","password":"b"}"#))
+            .unwrap();
+        let response = send(request, None).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
     async fn every_invalid_profile_field_is_reported() {
         let token = issue_token(&[0; 32], 1, Utc::now()).unwrap();
         let request = patch_me(r#"{"name":"bob_smith","email":"bob"}"#);

@@ -21,6 +21,18 @@ export const updateMe = (
 ): Promise<Me> => apiPatch("/auth/me", MeIo, update, options);
 
 /**
+ * `POST /auth/me/password`: replace the password of the signed-in user. Rejects
+ * with a `ValidationError` when `currentPassword` is wrong or `password`, the
+ * new one, is too short.
+ */
+export const changePassword = (
+  currentPassword: string,
+  password: string,
+  options: ApiRequestOptions = {},
+): Promise<void> =>
+  apiPostVoid("/auth/me/password", { currentPassword, password }, options);
+
+/**
  * `POST /auth/login`: start a session and store it in a cookie. `identifier` is a
  * login or an email. A refusal is an `HttpError` whose `code` is
  * `"WrongCredentials"` or `"AccountDisabled"`.

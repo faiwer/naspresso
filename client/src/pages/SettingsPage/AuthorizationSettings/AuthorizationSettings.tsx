@@ -1,6 +1,4 @@
-import { SettingsSection } from "../layout/SettingsSection";
+import { PasswordSettings } from "./PasswordSettings";
 
-// TODO: replace the mock.
-export const AuthorizationSettings = () => (
-  <SettingsSection title="Authorization">Coming soon</SettingsSection>
-);
+// TODO: add the user's OAuth links as a second section.
+export const AuthorizationSettings = () => <PasswordSettings />;

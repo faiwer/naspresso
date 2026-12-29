@@ -3,7 +3,7 @@ use sqlx::{FromRow, PgPool};
 
 use super::{
     Permissions, UserError,
-    password::hash_password,
+    password::{hash_password, verify_password},
     validate::{check_password, parse_email, parse_login, parse_name},
 };
 use crate::db::Update;
@@ -133,11 +133,35 @@ pub async fn record_sign_in(pool: &PgPool, user_id: i32) -> Result<(), sqlx::Err
     Ok(())
 }
 
-pub async fn set_password(pool: &PgPool, user_id: i32, password: &str) -> Result<(), UserError> {
-    check_password(password)?;
+/// Fails with [`UserError::WrongPassword`] unless `password` is the user's.
+pub async fn check_current_password(
+    pool: &PgPool,
+    user_id: i32,
+    password: String,
+) -> Result<(), UserError> {
+    let hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(UserError::NotFound)?;
+
+    // Argon2id is slow by design. Keep it off the runtime thread.
+    let is_verified = tokio::task::spawn_blocking(move || verify_password(&password, Some(&hash)))
+        .await?
+        .map_err(UserError::Hash)?;
+    if !is_verified {
+        return Err(UserError::WrongPassword);
+    }
+
+    Ok(())
+}
+
+pub async fn set_password(pool: &PgPool, user_id: i32, password: String) -> Result<(), UserError> {
+    check_password(&password)?;
+    let hash = tokio::task::spawn_blocking(move || hash_password(&password)).await??;
 
     let result = sqlx::query("UPDATE users SET password_hash = $1 WHERE id = $2")
-        .bind(hash_password(password)?)
+        .bind(hash)
         .bind(user_id)
         .execute(pool)
         .await?;

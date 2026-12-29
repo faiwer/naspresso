@@ -22,6 +22,9 @@ pub enum UserError {
     #[error("password must be at least {PASSWORD_MIN_LEN} characters")]
     ShortPassword,
 
+    #[error("wrong password")]
+    WrongPassword,
+
     #[error("login is already taken")]
     LoginTaken,
 
@@ -36,6 +39,9 @@ pub enum UserError {
 
     #[error("hashing password: {0}")]
     Hash(argon2::password_hash::Error),
+
+    #[error("hashing password was interrupted")]
+    Interrupted(#[from] tokio::task::JoinError),
 
     #[error("database error")]
     Database(#[source] sqlx::Error),

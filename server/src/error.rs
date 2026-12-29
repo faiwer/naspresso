@@ -198,8 +198,11 @@ impl From<UserError> for AppError {
             UserError::InvalidEmail => ("email", ClientErrorCode::InvalidEmail),
             UserError::EmailTaken => ("email", ClientErrorCode::EmailTaken),
             UserError::ShortPassword => ("password", ClientErrorCode::ShortPassword),
+            UserError::WrongPassword => ("current_password", ClientErrorCode::WrongPassword),
             UserError::NotFound => return AppError::NotFound,
-            UserError::Hash(_) | UserError::Database(_) => return AppError::Internal(err.into()),
+            UserError::Hash(_) | UserError::Interrupted(_) | UserError::Database(_) => {
+                return AppError::Internal(err.into());
+            }
         };
         let error = ClientError::new(code, err.to_string());
         AppError::Validation(FieldErrors::single(field, error))

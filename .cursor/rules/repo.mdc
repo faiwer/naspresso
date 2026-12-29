@@ -29,9 +29,27 @@ it. Inspect with `git diff` / `git show`.
   `HOST=127.0.0.1 PORT=3917` (Vite on `5917` if needed), start, probe and
   kill by `$!` PID in a **single** shell call. Background processes don't
   survive between calls.
+- To test against Postgres, use a throwaway database, never `naspresso` itself:
+  - Create, seed and drop it with `docker exec naspresso-postgres …`
+    (`createdb`, `psql`, `dropdb`), each as its own Shell call. It is
+    allowlisted, but only when nothing else is in the command.
+  - Run the server and `curl` in the sandbox, with `DATABASE_URL` pointing to
+    that database on `127.0.0.1:5433`. The server applies the migrations.
+  - `user create-admin` needs a terminal, which the sandbox lacks. Insert the
+    user with `psql` and an Argon2id hash from Node's `crypto.argon2Sync`.
 - Don't `export` env vars in the shell — the session persists, and
   leftovers override `server/.env` in later runs. Prefix the command
   instead (`PORT=3917 ./server`).
+- Run cargo from `server/` as `CARGO_TARGET_DIR=target cargo …`, in the
+  sandbox, without `required_permissions`. The sandbox's own target folder is
+  empty, and `turbojpeg-sys` can't build there. If it has to be rebuilt anyway,
+  ask the user to run `cargo build --tests` and `cargo clippy --all-targets`.
+- Edit files with the edit tools or an inline `python3` script, whichever is
+  handier. Run scripts in the sandbox; one that has to leave it is fine too,
+  but must go through the user's approval prompt. A script must fail when a text
+  to replace isn't found exactly as many times as expected.
+- Don't mix edits with commands that need to leave the sandbox, because the
+  approval covers the whole command.
 
 ## Checking UI changes
 

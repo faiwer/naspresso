@@ -1,5 +1,6 @@
 //! `/auth/*` endpoints and the session middlewares.
 
+mod change_password;
 mod cookie;
 mod login;
 mod logout;

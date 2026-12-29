@@ -5,7 +5,7 @@ use crate::user::{self, NewUser, Permissions};
 
 pub(super) async fn create_admin(pool: &PgPool) -> anyhow::Result<()> {
     let login = prompt("Login: ", user::parse_login)?;
-    // A login may have digits and underscores, which a name can't.
+    // A login may have underscores or no letters at all, unlike a name.
     let default_name = user::parse_name(&login).ok();
     let name_label = match &default_name {
         Some(default) => format!("Name [{default}]: "),
