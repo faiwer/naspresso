@@ -126,6 +126,12 @@ impl AppError {
     }
 }
 
+impl From<sqlx::Error> for AppError {
+    fn from(err: sqlx::Error) -> Self {
+        AppError::Internal(err.into())
+    }
+}
+
 impl From<PasswordError> for AppError {
     fn from(err: PasswordError) -> Self {
         match err {

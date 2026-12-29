@@ -1,8 +1,8 @@
-use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::Context;
 use config::Config;
-use preview::PreviewCache;
+use sqlx::postgres::PgPoolOptions;
 use state::AppState;
 use tokio::{net::TcpListener, signal};
 
@@ -34,6 +34,14 @@ async fn serve() -> anyhow::Result<()> {
     telemetry::init();
     media::preload_countries();
 
+    let pool = PgPoolOptions::new()
+        .max_connections(config.database_max_connections.get())
+        .acquire_timeout(Duration::from_secs(5))
+        .connect_with(config.database_url.connect_options().clone())
+        .await
+        .context("connecting to Postgres (DATABASE_URL)")?;
+    tracing::info!("postgres pool ready");
+
     let (host, port) = (config.host.as_str(), config.port);
     let listener = TcpListener::bind((host, port))
         .await
@@ -47,20 +55,12 @@ async fn serve() -> anyhow::Result<()> {
         "server listening"
     );
 
-    let state = AppState {
-        previews: Arc::new(PreviewCache::new(
-            config.storage.clone(),
-            &config.cache,
-            config.preview_quality,
-            config.preview_speed,
-            config.preview_workers,
-        )),
-        config: Arc::new(config),
-    };
+    let state = AppState::new(config, pool.clone());
     axum::serve(listener, routes::router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .context("server error")?;
+    pool.close().await;
 
     tracing::info!("server stopped cleanly");
     Ok(())

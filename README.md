@@ -10,6 +10,7 @@
 ### Server
 
 - `brew install pkgconf libde265 dav1d cmake`
+- `docker compose up -d` starts Postgres; `server/.env` needs `DATABASE_URL` and `DATABASE_MAX_CONNECTIONS`
 - `cargo run`
 
 ### Client

@@ -90,7 +90,7 @@ pub(super) fn cache_control(npe: bool) -> CacheControl {
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, num::NonZeroUsize, sync::Arc, time::SystemTime};
+    use std::{fs, time::SystemTime};
 
     use axum::{
         body::to_bytes,
@@ -98,10 +98,6 @@ mod tests {
     };
 
     use super::*;
-    use crate::{
-        config::{Config, NpeSealKey},
-        preview::PreviewCache,
-    };
 
     #[tokio::test]
     async fn a_large_preview_revalidates_without_a_disk_entry() {
@@ -116,26 +112,7 @@ mod tests {
         fs::create_dir(&storage).unwrap();
         let source = storage.join("dot.bmp");
         fs::write(&source, bmp(255)).unwrap();
-        let state = AppState {
-            previews: Arc::new(PreviewCache::new(
-                storage.clone(),
-                &cache,
-                40.0,
-                10,
-                NonZeroUsize::MIN,
-            )),
-            config: Arc::new(Config {
-                host: "127.0.0.1".into(),
-                port: 0,
-                api_prefix: "/api".into(),
-                npe_seal_key: NpeSealKey::for_test(),
-                storage,
-                cache: cache.clone(),
-                preview_quality: 40.0,
-                preview_speed: 10,
-                preview_workers: NonZeroUsize::MIN,
-            }),
-        };
+        let state = AppState::for_test(storage, cache.clone());
         let first = request_large(&state, HeaderMap::new()).await;
         assert_eq!(first.status(), StatusCode::OK);
         let tag = first.headers()[header::ETAG].clone();

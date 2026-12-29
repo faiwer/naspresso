@@ -1,10 +1,12 @@
 use std::{
     env,
-    num::NonZeroUsize,
+    num::{NonZeroU32, NonZeroUsize},
     path::{Path, PathBuf},
+    str::FromStr,
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
+use sqlx::postgres::PgConnectOptions;
 use thiserror::Error;
 
 const MANIFEST_DIR: &str = env!("CARGO_MANIFEST_DIR");
@@ -21,6 +23,11 @@ pub struct Config {
     /// Key that seals an unlocked password key into the `npe.` cookie.
     /// `NPE_SEAL_KEY` env var: standard base64 of exactly 32 bytes.
     pub npe_seal_key: NpeSealKey,
+    /// Postgres to connect to. `DATABASE_URL` env var:
+    /// `postgres://user:password@host:port/database`.
+    pub database_url: DatabaseUrl,
+    /// Upper limit of the connection pool. `DATABASE_MAX_CONNECTIONS` env var.
+    pub database_max_connections: NonZeroU32,
     /// Root directory served by `/storage/*`. `STORAGE` env var. A relative
     /// path is resolved against the `server/` directory, where `.env` lives.
     /// Canonicalized at startup, so it's absolute and known to be an existing
@@ -60,6 +67,30 @@ impl std::fmt::Debug for NpeSealKey {
     }
 }
 
+/// Parsed connection string. `Debug` redacts it, since it holds a password.
+#[derive(Clone)]
+pub struct DatabaseUrl(PgConnectOptions);
+
+impl DatabaseUrl {
+    pub fn connect_options(&self) -> &PgConnectOptions {
+        &self.0
+    }
+}
+
+impl FromStr for DatabaseUrl {
+    type Err = sqlx::Error;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        raw.parse().map(Self)
+    }
+}
+
+impl std::fmt::Debug for DatabaseUrl {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("DatabaseUrl(..)")
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum ConfigError {
     #[error("invalid value for {var}: {source}")]
@@ -89,12 +120,32 @@ impl Config {
             port: parse_env("PORT")?,
             api_prefix: api_prefix(&parse_env::<String>("API_PREFIX")?)?,
             npe_seal_key: npe_seal_key(&parse_env::<String>("NPE_SEAL_KEY")?)?,
+            database_url: parse_env("DATABASE_URL")?,
+            database_max_connections: parse_env("DATABASE_MAX_CONNECTIONS")?,
             storage: parse_dir_env("STORAGE")?,
             cache: parse_created_dir_env("CACHE")?,
             preview_quality: parse_ranged_env("PREVIEW_QUALITY", 1.0, 100.0)?,
             preview_speed: parse_ranged_env("PREVIEW_SPEED", 1, 10)?,
             preview_workers: parse_env("PREVIEW_WORKERS")?,
         })
+    }
+
+    /// Fast, low-quality previews and a database that doesn't exist.
+    #[cfg(test)]
+    pub(crate) fn for_test(storage: PathBuf, cache: PathBuf) -> Self {
+        Self {
+            host: "127.0.0.1".into(),
+            port: 0,
+            api_prefix: "/api".into(),
+            npe_seal_key: NpeSealKey::for_test(),
+            database_url: "postgres://localhost/unused".parse().unwrap(),
+            database_max_connections: NonZeroU32::MIN,
+            storage,
+            cache,
+            preview_quality: 40.0,
+            preview_speed: 10,
+            preview_workers: NonZeroUsize::MIN,
+        }
     }
 }
 
