@@ -42,6 +42,12 @@ async fn serve() -> anyhow::Result<()> {
         .context("connecting to Postgres (DATABASE_URL)")?;
     tracing::info!("postgres pool ready");
 
+    sqlx::migrate!("./migrations")
+        .run(&pool)
+        .await
+        .context("running migrations")?;
+    tracing::info!("migrations applied");
+
     let (host, port) = (config.host.as_str(), config.port);
     let listener = TcpListener::bind((host, port))
         .await

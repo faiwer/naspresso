@@ -3,8 +3,9 @@ FROM rust:1-alpine AS build
 RUN apk add --no-cache build-base cmake dav1d-dev libde265-dev nasm pkgconf
 
 WORKDIR /build
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY crates/ crates/
+COPY migrations/ migrations/
 COPY src/ src/
 
 # Link dynamically against Alpine's codecs and align the executable for Asahi's 16 KiB pages.
