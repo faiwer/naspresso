@@ -1,7 +1,10 @@
 use chrono::Utc;
 use sqlx::PgPool;
 
-use super::{AuthError, token::issue_token};
+use super::{
+    AuthError,
+    token::{Claims, issue_token},
+};
 use crate::user::{self, Permissions, User};
 
 pub struct SignedIn {
@@ -36,7 +39,8 @@ pub async fn sign_in(
         return Err(AuthError::AccountDisabled);
     }
 
-    let token = issue_token(secret, user.id, Utc::now())?;
+    let claims = Claims::new(user.id, user.name.clone(), user.permissions(), Utc::now());
+    let token = issue_token(secret, &claims)?;
     if let Err(error) = user::record_sign_in(pool, user.id).await {
         tracing::warn!(user_id = user.id, %error, "last_login_at not updated");
     }

@@ -43,6 +43,10 @@ vi.mock("./AuthorizationSettings/AuthorizationSettings", () => ({
   AuthorizationSettings: () => <h2>Authorization</h2>,
 }));
 
+vi.mock("./OAuthSettings/OAuthSettings", () => ({
+  OAuthSettings: () => <h2>OAuth</h2>,
+}));
+
 type LinkProps = { to: string; children: ReactNode };
 
 const router = vi.hoisted(() => ({

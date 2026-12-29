@@ -5,17 +5,31 @@ use axum::{
     response::Response,
 };
 
-use super::cookie::{cleared_session_cookie, session_cookie, session_token};
+use super::cookie::{cleared_session_cookie, session_cookie, session_token, sets_session_cookie};
 use crate::{
-    auth::{self, Session},
+    auth::{self, Claims, Session},
     error::AppError,
     state::AppState,
+    user::Permissions,
 };
 
-/// Who sent the request. A request extension, absent when nobody is signed in.
-#[derive(Clone, Copy)]
+/// Who sent the request, as the session token says. A request extension, absent
+/// when nobody is signed in.
+#[derive(Clone)]
 pub(super) struct Identity {
     pub(super) user_id: i32,
+    pub(super) name: String,
+    permissions: Permissions,
+}
+
+impl From<Claims> for Identity {
+    fn from(claims: Claims) -> Self {
+        Self {
+            user_id: claims.sub,
+            permissions: claims.permissions(),
+            name: claims.name,
+        }
+    }
 }
 
 /// Resolves the session cookie into an [`Identity`], and renews or clears the
@@ -30,20 +44,22 @@ pub async fn load_session(
     };
 
     let secret = state.config.jwt_secret.as_bytes();
-    let (user_id, cookie) = match auth::resume_session(&state.pool, secret, token).await {
-        Session::Active { user_id } => (Some(user_id), None),
-        Session::Renewed { user_id, token } => {
-            (Some(user_id), Some(session_cookie(&state.config, &token)?))
+    let (claims, cookie) = match auth::resume_session(&state.pool, secret, token).await {
+        Session::Active(claims) => (Some(claims), None),
+        Session::Renewed { claims, token } => {
+            (Some(claims), Some(session_cookie(&state.config, &token)?))
         }
         Session::Ended => (None, Some(cleared_session_cookie(&state.config)?)),
     };
 
-    if let Some(user_id) = user_id {
-        request.extensions_mut().insert(Identity { user_id });
+    if let Some(claims) = claims {
+        request.extensions_mut().insert(Identity::from(claims));
     }
     let mut response = next.run(request).await;
-    if let Some(cookie) = cookie {
-        // The handler may have set a cookie of its own.
+    // A session cookie set by the handler is newer than this one.
+    if let Some(cookie) = cookie
+        && !sets_session_cookie(response.headers())
+    {
         response.headers_mut().append(header::SET_COOKIE, cookie);
     }
     Ok(response)
@@ -53,6 +69,21 @@ pub async fn load_session(
 pub async fn require_session(request: Request, next: Next) -> Result<Response, AppError> {
     if request.extensions().get::<Identity>().is_none() {
         return Err(AppError::Unauthorized);
+    }
+    Ok(next.run(request).await)
+}
+
+/// Refuses users without `permission`. Runs inside [`load_session`].
+pub async fn require_permission(
+    State(permission): State<Permissions>,
+    request: Request,
+    next: Next,
+) -> Result<Response, AppError> {
+    let Some(identity) = request.extensions().get::<Identity>() else {
+        return Err(AppError::Unauthorized);
+    };
+    if !identity.permissions.contains(permission) {
+        return Err(AppError::Forbidden);
     }
     Ok(next.run(request).await)
 }

@@ -23,6 +23,16 @@ pub(super) fn cleared_session_cookie(config: &Config) -> Result<HeaderValue, App
     set_cookie(config, SESSION_COOKIE, "", 0)
 }
 
+/// Whether a response already sets or clears the session cookie.
+pub(super) fn sets_session_cookie(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|header| header.to_str().ok())
+        .filter_map(|header| header.split_once('='))
+        .any(|(name, _)| name == SESSION_COOKIE)
+}
+
 pub(super) fn session_token(headers: &HeaderMap) -> Option<&str> {
     headers
         .get_all(header::COOKIE)

@@ -3,7 +3,7 @@ use sqlx::PgPool;
 
 use super::{
     AuthError,
-    token::{issue_token, read_token},
+    token::{Claims, issue_token, read_token},
 };
 use crate::user::{self, Permissions};
 
@@ -13,9 +13,9 @@ const RENEW_AFTER: Duration = Duration::minutes(15);
 
 pub enum Session {
     /// The token is good as is.
-    Active { user_id: i32 },
+    Active(Claims),
     /// The token is good, and `token` should replace it.
-    Renewed { user_id: i32, token: String },
+    Renewed { claims: Claims, token: String },
     /// The token is invalid, or its user may no longer sign in.
     Ended,
 }
@@ -25,13 +25,13 @@ pub async fn resume_session(pool: &PgPool, secret: &[u8; 32], token: &str) -> Se
         return Session::Ended;
     };
 
-    let user_id = claims.sub;
     if Utc::now().timestamp() - claims.iat < RENEW_AFTER.num_seconds() {
-        return Session::Active { user_id };
+        return Session::Active(claims);
     }
 
+    let user_id = claims.sub;
     match renew(pool, secret, user_id).await {
-        Ok(Some(token)) => Session::Renewed { user_id, token },
+        Ok(Some((claims, token))) => Session::Renewed { claims, token },
         Ok(None) => {
             tracing::info!(user_id, "session ended: the user is removed or disabled");
             Session::Ended
@@ -39,7 +39,7 @@ pub async fn resume_session(pool: &PgPool, secret: &[u8; 32], token: &str) -> Se
         // A database outage shouldn't sign everybody out.
         Err(error) => {
             tracing::warn!(user_id, ?error, "session not renewed");
-            Session::Active { user_id }
+            Session::Active(claims)
         }
     }
 }
@@ -49,10 +49,14 @@ async fn renew(
     pool: &PgPool,
     secret: &[u8; 32],
     user_id: i32,
-) -> Result<Option<String>, AuthError> {
+) -> Result<Option<(Claims, String)>, AuthError> {
     let user = user::find_user(pool, user_id).await?;
-    if !user.is_some_and(|user| user.has_permission(Permissions::SIGN_IN)) {
+    let Some(user) = user.filter(|user| user.has_permission(Permissions::SIGN_IN)) else {
         return Ok(None);
-    }
-    Ok(Some(issue_token(secret, user_id, Utc::now())?))
+    };
+
+    let permissions = user.permissions();
+    let claims = Claims::new(user.id, user.name, permissions, Utc::now());
+    let token = issue_token(secret, &claims)?;
+    Ok(Some((claims, token)))
 }

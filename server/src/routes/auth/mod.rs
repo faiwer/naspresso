@@ -10,4 +10,4 @@ mod session;
 mod update_me;
 
 pub use router::{protected_router, public_router, session_router};
-pub use session::{load_session, require_session};
+pub use session::{load_session, require_permission, require_session};

@@ -9,8 +9,8 @@ use serde::Serialize;
 use thiserror::Error;
 
 use crate::{
-    auth::AuthError, cancel::Cancelled, crypto::CryptoError, preview::PreviewCacheError,
-    storage::StorageError, user::UserError, validation::FieldErrors,
+    auth::AuthError, cancel::Cancelled, crypto::CryptoError, oauth::OAuthError,
+    preview::PreviewCacheError, storage::StorageError, user::UserError, validation::FieldErrors,
 };
 
 /// Code sent to the client. The variant name is the wire value (`"WrongPassword"`).
@@ -35,7 +35,10 @@ pub enum ClientErrorCode {
     InvalidEmail,
     EmailTaken,
     ShortPassword,
+    InvalidClientId,
+    InvalidClientSecret,
     Unauthorized,
+    Forbidden,
     WrongCredentials,
     AccountDisabled,
     NotFound,
@@ -83,6 +86,10 @@ pub enum AppError {
     #[error("sign in first")]
     Unauthorized,
 
+    /// The user lacks a permission.
+    #[error("you are not allowed to do this")]
+    Forbidden,
+
     #[error("wrong login or password")]
     WrongCredentials,
 
@@ -124,7 +131,7 @@ impl AppError {
             AppError::BadRequest { .. } => StatusCode::BAD_REQUEST,
             AppError::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::Unauthorized | AppError::WrongCredentials => StatusCode::UNAUTHORIZED,
-            AppError::AccountDisabled => StatusCode::FORBIDDEN,
+            AppError::Forbidden | AppError::AccountDisabled => StatusCode::FORBIDDEN,
             AppError::NotFound => StatusCode::NOT_FOUND,
             AppError::RangeNotSupported => StatusCode::RANGE_NOT_SATISFIABLE,
             AppError::UnsupportedMediaType(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -140,6 +147,7 @@ impl AppError {
             AppError::BadRequest { code, .. } => *code,
             AppError::Validation(_) => ClientErrorCode::Validation,
             AppError::Unauthorized => ClientErrorCode::Unauthorized,
+            AppError::Forbidden => ClientErrorCode::Forbidden,
             AppError::WrongCredentials => ClientErrorCode::WrongCredentials,
             AppError::AccountDisabled => ClientErrorCode::AccountDisabled,
             AppError::NotFound => ClientErrorCode::NotFound,
@@ -202,6 +210,19 @@ impl From<UserError> for AppError {
             UserError::NotFound => return AppError::NotFound,
             UserError::Hash(_) | UserError::Interrupted(_) | UserError::Database(_) => {
                 return AppError::Internal(err.into());
+            }
+        };
+        let error = ClientError::new(code, err.to_string());
+        AppError::Validation(FieldErrors::single(field, error))
+    }
+}
+
+impl From<OAuthError> for AppError {
+    fn from(err: OAuthError) -> Self {
+        let (field, code) = match err {
+            OAuthError::InvalidClientId => ("client_id", ClientErrorCode::InvalidClientId),
+            OAuthError::InvalidClientSecret => {
+                ("client_secret", ClientErrorCode::InvalidClientSecret)
             }
         };
         let error = ClientError::new(code, err.to_string());

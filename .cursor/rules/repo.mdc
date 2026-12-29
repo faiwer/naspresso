@@ -48,6 +48,9 @@ it. Inspect with `git diff` / `git show`.
   handier. Run scripts in the sandbox; one that has to leave it is fine too,
   but must go through the user's approval prompt. A script must fail when a text
   to replace isn't found exactly as many times as expected.
+- Edit Rust code with the edit tools only. An inline script that contains a
+  multi-line Rust function signature triggers an approval prompt, even in the
+  sandbox.
 - Don't mix edits with commands that need to leave the sandbox, because the
   approval covers the whole command.
 

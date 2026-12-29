@@ -19,8 +19,12 @@ pub struct User {
 }
 
 impl User {
+    pub fn permissions(&self) -> Permissions {
+        Permissions::from_bits_retain(self.permissions)
+    }
+
     pub fn has_permission(&self, permission: Permissions) -> bool {
-        Permissions::from_bits_retain(self.permissions).contains(permission)
+        self.permissions().contains(permission)
     }
 }
 

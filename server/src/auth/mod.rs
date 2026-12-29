@@ -8,6 +8,4 @@ mod token;
 pub use error::AuthError;
 pub use session::{Session, resume_session};
 pub use sign_in::{SignedIn, sign_in};
-pub use token::SESSION_LIFETIME;
-#[cfg(test)]
-pub(crate) use token::issue_token;
+pub use token::{Claims, SESSION_LIFETIME, issue_token};

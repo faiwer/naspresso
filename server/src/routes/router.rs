@@ -8,7 +8,7 @@ use tower_http::compression::{
     predicate::{DefaultPredicate, Predicate},
 };
 
-use super::{auth, crypto, detach::detach, health, media, storage};
+use super::{admin, auth, crypto, detach::detach, health, media, storage};
 use crate::state::AppState;
 
 pub fn router(state: AppState) -> Router {
@@ -17,6 +17,7 @@ pub fn router(state: AppState) -> Router {
         .merge(storage::router())
         .merge(crypto::router())
         .merge(auth::protected_router())
+        .merge(admin::router())
         .route_layer(middleware::from_fn(auth::require_session));
     let with_session =
         protected
@@ -70,15 +71,19 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
-    use crate::auth::issue_token;
+    use crate::{
+        auth::{Claims, issue_token},
+        user::Permissions,
+    };
 
     #[tokio::test]
-    async fn files_need_a_session() {
+    async fn files_and_settings_need_a_session() {
         for path in [
             "/storage/ls",
             "/storage/file/a.txt",
             "/media/preview/small/a.jpg",
             "/media/peek/10/10/a.jpg",
+            "/admin/oauth-providers",
         ] {
             let response = get(path, None).await;
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
@@ -87,15 +92,22 @@ mod tests {
 
     #[tokio::test]
     async fn a_session_opens_storage() {
-        let token = issue_token(&[0; 32], 1, Utc::now()).unwrap();
+        let token = token_signed_with([0; 32]);
         let response = get("/storage/ls", Some(&token)).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert!(!response.headers().contains_key(header::SET_COOKIE));
     }
 
     #[tokio::test]
+    async fn settings_need_a_permission() {
+        let token = token_signed_with([0; 32]);
+        let response = get("/admin/oauth-providers", Some(&token)).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
     async fn a_forged_session_is_refused_and_cleared() {
-        let token = issue_token(&[1; 32], 1, Utc::now()).unwrap();
+        let token = token_signed_with([1; 32]);
         let response = get("/storage/ls", Some(&token)).await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         let cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
@@ -126,7 +138,7 @@ mod tests {
 
     #[tokio::test]
     async fn every_invalid_profile_field_is_reported() {
-        let token = issue_token(&[0; 32], 1, Utc::now()).unwrap();
+        let token = token_signed_with([0; 32]);
         let request = patch_me(r#"{"name":"bob_smith","email":"bob"}"#);
         let response = send(request, Some(&token)).await;
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -142,6 +154,12 @@ mod tests {
             body.contains(r#""name":{"code":"InvalidName","message":"name must"#),
             "{body}"
         );
+    }
+
+    /// For a user who may only sign in.
+    fn token_signed_with(secret: [u8; 32]) -> String {
+        let claims = Claims::new(1, "Bob".into(), Permissions::SIGN_IN, Utc::now());
+        issue_token(&secret, &claims).unwrap()
     }
 
     fn patch_me(body: &'static str) -> Request<Body> {

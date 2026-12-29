@@ -40,6 +40,17 @@ export const apiPatch = async <T extends z.ZodType>(
   return decodeJson(response, schema);
 };
 
+/** Like {@link apiPost}, but a PUT. */
+export const apiPut = async <T extends z.ZodType>(
+  path: string,
+  schema: T,
+  body: JsonBody,
+  options: ApiRequestOptions = {},
+): Promise<z.infer<T>> => {
+  const response = await fetchOk(path, { ...options, method: "PUT", body });
+  return decodeJson(response, schema);
+};
+
 /** POST `path` with a JSON body. The response has no body (`204`). */
 export const apiPostVoid = async (
   path: string,
@@ -151,7 +162,7 @@ const DEV_DELAY_MAX_MS = 200;
 type JsonBody = Record<string, string | number | boolean | null>;
 
 interface FetchOptions extends ApiRequestOptions {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "PUT";
   body?: JsonBody;
   cache?: RequestCache;
 }

@@ -10,6 +10,7 @@ mod config;
 mod crypto;
 mod db;
 mod error;
+mod oauth;
 mod preview;
 mod routes;
 mod state;
