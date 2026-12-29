@@ -33,6 +33,28 @@ it. Inspect with `git diff` / `git show`.
   leftovers override `server/.env` in later runs. Prefix the command
   instead (`PORT=3917 ./server`).
 
+## Checking UI changes
+
+- Run UI checks in the sandbox, without `required_permissions`. Request more
+  only after a sandboxed run failed because of the sandbox, and say what
+  failed.
+- Use one throwaway inline Node script, run from `client/`, that does it all:
+  - Starts Vite through `createServer` on `127.0.0.1:5917`, with `cacheDir` in
+    a temp folder. Prefix the command with `HOST=127.0.0.1 PORT=1`, so nothing
+    reaches the user's server.
+  - Fakes `/api` in a Vite plugin (`configureServer`), following the
+    validation rules and error format in `server/src`.
+  - Drives a headless browser over CDP, then stops the browser and exits. Set a
+    timeout that exits too, so nothing is left to kill.
+- Don't open Cursor's browser or the user's Chrome. Installed Chrome crashes in
+  the sandbox; use `chrome-headless-shell` with
+  `--single-process --no-zygote --no-sandbox --disable-gpu`. Open only local
+  pages in it, because `--no-sandbox` turns off its own protection.
+- Keep the browser in `$TMPDIR/chrome-headless-shell` and reuse it. If it is
+  missing, download it with `curl` (`@puppeteer/browsers` fails in the sandbox):
+  `https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.113/mac-arm64/chrome-headless-shell-mac-arm64.zip`
+- Show the screenshots in chat, and say that the API was fake.
+
 ## Comments
 
 Comments explain the code, not the conversation: no "as requested",
