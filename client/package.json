@@ -7,12 +7,13 @@
     "dev": "vite --force",
     "build": "tsrs --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsrs --noEmit --fast",
+    "typecheck": "tsrs --noEmit --fast && tsrs --noEmit --fast -p e2e",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@ant-design/icons": "6.3.4",
@@ -26,10 +27,14 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
     "@vitejs/plugin-react": "^6.1.2",
     "jsdom": "^29.1.1",
     "oxfmt": "^0.75.0",
     "oxlint": "^1.90.0",
+    "pg": "^8.23.1",
     "tsrs": "0.20.1-ts7.1.0-beta",
     "vite": "^8.3.5",
     "vite-plugin-svgr": "^5.2.0",

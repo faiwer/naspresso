@@ -6,5 +6,7 @@ node_modules/
 .vscode/
 /storage/
 /cache/
+/client/test-results/
+/client/playwright-report/
 /Icon?
 TODO.md

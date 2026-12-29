@@ -34,10 +34,19 @@ The pre-push hook runs `cargo clippy -D warnings` when the pushed commits touch 
 
 Whole-project checks also run on demand, since partially staged commits may not compile:
 
-- `npm run typecheck` — `tsrs --noEmit --fast` for the client
+- `npm run typecheck` — `tsrs --noEmit --fast` for the client and its E2E tests
 - `npm run clippy` — `cargo clippy -D warnings` for the server
 
 Run all hooks on the whole repo with `npm run lint`.
+
+### E2E tests
+
+`npm run e2e` runs the Playwright tests from `client/e2e` against a real server and database. It starts its own server and Vite, so the dev ones can keep running. Once, before the first run:
+
+- `docker exec naspresso-postgres createdb -U naspresso naspresso_e2e` creates the database. It's emptied before every run; `E2E_DATABASE_URL` sets another one, whose name must end with `_e2e`
+- `npx playwright install chromium` (from `client/`) downloads the browser
+
+Arguments go after `--`: `npm run e2e -- signIn --headed`, or `npm run e2e -- --ui` for the interactive mode.
 
 ## Credits
 
