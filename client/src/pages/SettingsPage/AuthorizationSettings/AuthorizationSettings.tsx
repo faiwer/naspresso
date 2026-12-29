@@ -1,4 +1,11 @@
+import { ConnectedAccounts } from "./ConnectedAccounts";
 import { PasswordSettings } from "./PasswordSettings";
 
-// TODO: add the user's OAuth links as a second section.
-export const AuthorizationSettings = () => <PasswordSettings />;
+import styles from "./AuthorizationSettings.module.css";
+
+export const AuthorizationSettings = () => (
+  <div className={styles.root}>
+    <PasswordSettings />
+    <ConnectedAccounts />
+  </div>
+);

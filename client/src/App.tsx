@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { LoginForm } from "./com/me/LoginForm";
 import { MeProvider } from "./com/me/MeProvider";
 import { withMe } from "./com/me/withMe";
+import { OAuthReturnHandler } from "./com/oauth/OAuthReturnHandler";
 import { PreviewModalProvider } from "./com/previewModal/PreviewModalProvider";
 import { routes } from "./core/routes";
 import { SettingsPage } from "./pages/SettingsPage/SettingsPage";
@@ -13,6 +14,7 @@ export const App = () => (
   <AntdApp>
     <MeProvider>
       <BrowserRouter>
+        <OAuthReturnHandler />
         <PreviewModalProvider>
           <Routes>
             <Route

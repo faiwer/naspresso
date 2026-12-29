@@ -1,0 +1,26 @@
+.root {
+  display: grid;
+  gap: 1rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  /* Aligns the icons, not their round backgrounds, with the title. */
+  margin-left: -0.6875rem;
+}

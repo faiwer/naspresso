@@ -60,6 +60,14 @@ export const apiPostVoid = async (
   await fetchOk(path, { ...options, method: "POST", body });
 };
 
+/** DELETE `path`. The response has no body (`204`). */
+export const apiDelete = async (
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<void> => {
+  await fetchOk(path, { ...options, method: "DELETE" });
+};
+
 /** GET a file by a URL from {@link buildApiUrl}. */
 export const fetchBlob = async (
   url: string,
@@ -162,7 +170,7 @@ const DEV_DELAY_MAX_MS = 200;
 type JsonBody = Record<string, string | number | boolean | null>;
 
 interface FetchOptions extends ApiRequestOptions {
-  method?: "GET" | "POST" | "PATCH" | "PUT";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: JsonBody;
   cache?: RequestCache;
 }

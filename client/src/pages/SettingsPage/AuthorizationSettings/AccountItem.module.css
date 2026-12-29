@@ -1,0 +1,14 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icon {
+  font-size: 1.125rem;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

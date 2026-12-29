@@ -19,3 +19,14 @@ export const OAuthProviderSettingsIo = z.object({
 });
 
 export type OAuthProviderSettings = z.infer<typeof OAuthProviderSettingsIo>;
+
+/** A provider's account connected to the signed-in user. */
+export const OAuthLinkIo = z.object({
+  provider: OAuthProviderIdIo,
+  providerUserId: z.string(),
+  /** Like `displayName`, a snapshot from when it was connected. */
+  email: z.string().nullable(),
+  displayName: z.string().nullable(),
+});
+
+export type OAuthLink = z.infer<typeof OAuthLinkIo>;
