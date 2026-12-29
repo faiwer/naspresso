@@ -9,7 +9,10 @@ use crate::{
 
 const SESSION_COOKIE: &str = "naspresso-session";
 
-pub(super) fn session_cookie(config: &Config, token: &str) -> Result<HeaderValue, AppError> {
+pub(in crate::routes) fn session_cookie(
+    config: &Config,
+    token: &str,
+) -> Result<HeaderValue, AppError> {
     set_cookie(
         config,
         SESSION_COOKIE,

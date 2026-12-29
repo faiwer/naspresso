@@ -8,7 +8,7 @@ use tower_http::compression::{
     predicate::{DefaultPredicate, Predicate},
 };
 
-use super::{admin, auth, crypto, detach::detach, health, media, storage};
+use super::{admin, auth, crypto, detach::detach, health, media, oauth, storage};
 use crate::state::AppState;
 
 pub fn router(state: AppState) -> Router {
@@ -17,19 +17,21 @@ pub fn router(state: AppState) -> Router {
         .merge(storage::router())
         .merge(crypto::router())
         .merge(auth::protected_router())
+        .merge(oauth::protected_router())
         .merge(admin::router())
         .route_layer(middleware::from_fn(auth::require_session));
-    let with_session =
-        protected
-            .merge(auth::session_router())
-            .route_layer(middleware::from_fn_with_state(
-                state.clone(),
-                auth::load_session,
-            ));
+    let with_session = protected
+        .merge(auth::session_router())
+        .merge(oauth::session_router())
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::load_session,
+        ));
 
     Router::new()
         .merge(health::router())
         .merge(auth::public_router())
+        .merge(oauth::public_router())
         .merge(with_session)
         .layer(middleware::from_fn(detach))
         .layer(CompressionLayer::new().compress_when(DefaultPredicate::new().and(is_json_response)))
@@ -84,6 +86,7 @@ mod tests {
             "/media/preview/small/a.jpg",
             "/media/peek/10/10/a.jpg",
             "/admin/oauth-providers",
+            "/oauth/links",
         ] {
             let response = get(path, None).await;
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");

@@ -11,3 +11,16 @@ pub enum OAuthProvider {
     Microsoft,
     Github,
 }
+
+impl OAuthProvider {
+    /// The same spelling as in JSON, in URLs and in Postgres.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OAuthProvider::Google => "google",
+            OAuthProvider::Facebook => "facebook",
+            OAuthProvider::X => "x",
+            OAuthProvider::Microsoft => "microsoft",
+            OAuthProvider::Github => "github",
+        }
+    }
+}

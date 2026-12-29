@@ -35,6 +35,15 @@ pub async fn sign_in(
     };
 
     // Only after the password check, so it tells a stranger nothing.
+    start_session(pool, secret, user).await
+}
+
+/// For a `user` who has already proven who they are. Refuses a disabled one.
+pub async fn start_session(
+    pool: &PgPool,
+    secret: &[u8; 32],
+    user: User,
+) -> Result<SignedIn, AuthError> {
     if !user.has_permission(Permissions::SIGN_IN) {
         return Err(AuthError::AccountDisabled);
     }

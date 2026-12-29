@@ -29,6 +29,15 @@ pub struct Config {
     /// Whether browsers reach the server over HTTPS, which marks cookies `Secure`.
     /// `HTTPS` env var: `true` or `false`.
     pub https: bool,
+    /// Origin of the site as browsers see it, like `https://nas.example.com`.
+    /// OAuth callback URLs start with it, so they must be registered with the
+    /// providers in the same form. `PUBLIC_URL` env var. A trailing slash is
+    /// dropped.
+    pub public_url: String,
+    /// Replaces every OAuth provider with a fake one, for E2E tests only:
+    /// `{base}/{provider}/authorize|token|userinfo|emails`. Optional
+    /// `OAUTH_ENDPOINT_BASE` env var.
+    pub oauth_endpoint_base: Option<String>,
     /// Postgres to connect to. `DATABASE_URL` env var:
     /// `postgres://user:password@host:port/database`.
     pub database_url: DatabaseUrl,
@@ -128,6 +137,11 @@ impl Config {
             npe_seal_key: secret_key("NPE_SEAL_KEY", &parse_env::<String>("NPE_SEAL_KEY")?)?,
             jwt_secret: secret_key("JWT_SECRET", &parse_env::<String>("JWT_SECRET")?)?,
             https: parse_env("HTTPS")?,
+            public_url: public_url(&parse_env::<String>("PUBLIC_URL")?)?,
+            oauth_endpoint_base: env::var("OAUTH_ENDPOINT_BASE")
+                .ok()
+                .map(|raw| raw.trim().trim_end_matches('/').to_owned())
+                .filter(|base| !base.is_empty()),
             database_url: parse_env("DATABASE_URL")?,
             database_max_connections: parse_env("DATABASE_MAX_CONNECTIONS")?,
             storage: parse_dir_env("STORAGE")?,
@@ -148,6 +162,8 @@ impl Config {
             npe_seal_key: SecretKey::for_test(),
             jwt_secret: SecretKey::for_test(),
             https: false,
+            public_url: "http://localhost:5173".into(),
+            oauth_endpoint_base: None,
             database_url: "postgres://localhost/unused".parse().unwrap(),
             database_max_connections: NonZeroU32::MIN,
             storage,
@@ -192,6 +208,25 @@ fn api_prefix(raw: &str) -> Result<String, ConfigError> {
         return Ok(trimmed.to_owned());
     }
     Ok(trimmed.trim_end_matches('/').to_owned())
+}
+
+fn public_url(raw: &str) -> Result<String, ConfigError> {
+    let url = raw.trim().trim_end_matches('/');
+    let host = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .unwrap_or_default();
+    let is_origin = !host.is_empty()
+        && host
+            .chars()
+            .all(|char| char.is_ascii_graphic() && !matches!(char, '/' | '?' | '#' | '@'));
+    if !is_origin {
+        return Err(ConfigError::InvalidValue {
+            var: "PUBLIC_URL",
+            source: "must be an origin, like https://nas.example.com".into(),
+        });
+    }
+    Ok(url.to_owned())
 }
 
 fn secret_key(var: &'static str, raw: &str) -> Result<SecretKey, ConfigError> {
@@ -271,6 +306,27 @@ mod tests {
         assert!(api_prefix("api").is_err());
         assert!(api_prefix("").is_err());
         assert!(api_prefix("/api;").is_err());
+    }
+
+    #[test]
+    fn a_public_url_is_an_origin() {
+        assert_eq!(
+            public_url("https://nas.example.com/").unwrap(),
+            "https://nas.example.com"
+        );
+        assert_eq!(
+            public_url("http://localhost:5173").unwrap(),
+            "http://localhost:5173"
+        );
+        for raw in [
+            "nas.example.com",
+            "https://",
+            "ftp://a.b",
+            "https://a.b/api",
+            "https://a.b?c",
+        ] {
+            assert!(public_url(raw).is_err(), "{raw}");
+        }
     }
 
     #[test]

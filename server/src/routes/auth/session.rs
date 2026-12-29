@@ -16,8 +16,8 @@ use crate::{
 /// Who sent the request, as the session token says. A request extension, absent
 /// when nobody is signed in.
 #[derive(Clone)]
-pub(super) struct Identity {
-    pub(super) user_id: i32,
+pub(in crate::routes) struct Identity {
+    pub(in crate::routes) user_id: i32,
     pub(super) name: String,
     permissions: Permissions,
 }

@@ -7,6 +7,7 @@ mod crypto;
 mod detach;
 mod health;
 mod media;
+mod oauth;
 mod router;
 mod storage;
 mod stream;

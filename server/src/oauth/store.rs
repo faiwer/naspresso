@@ -23,6 +23,29 @@ pub async fn list_provider_settings(pool: &PgPool) -> Result<Vec<ProviderSetting
     .await
 }
 
+pub async fn list_enabled_providers(pool: &PgPool) -> Result<Vec<OAuthProvider>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT provider FROM oauth_provider_settings WHERE enabled ORDER BY provider",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// `None` when the provider is disabled or was never configured.
+pub async fn find_enabled_provider(
+    pool: &PgPool,
+    provider: OAuthProvider,
+) -> Result<Option<ProviderSettings>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT provider, client_id, client_secret, enabled \
+         FROM oauth_provider_settings \
+         WHERE provider = $1 AND enabled",
+    )
+    .bind(provider)
+    .fetch_optional(pool)
+    .await
+}
+
 /// Creates or replaces the settings of one provider.
 pub async fn save_provider_settings(
     pool: &PgPool,
