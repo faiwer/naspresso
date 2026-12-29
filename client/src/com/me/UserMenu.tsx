@@ -1,10 +1,16 @@
-import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
+import {
+  LogoutOutlined,
+  SettingOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import { Dropdown } from "antd";
+import { Link } from "react-router";
 
 import { logout } from "../../api/auth";
 import type { Me } from "../../api/auth.io";
 import { useAsync } from "../../core/hooks/useAsync";
 import { useErrorToast } from "../../core/hooks/useErrorToast";
+import { routes } from "../../core/routes";
 import { IconButton } from "../core/IconButton";
 import { useMeContextX } from "./context";
 
@@ -43,6 +49,11 @@ export const UserMenu = ({ me }: UserMenuProps) => {
             ),
           },
           { type: "divider" },
+          {
+            key: "settings",
+            icon: <SettingOutlined />,
+            label: <Link to={routes.settings()}>Settings</Link>,
+          },
           {
             key: "logout",
             icon: <LogoutOutlined />,

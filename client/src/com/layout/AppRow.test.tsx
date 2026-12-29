@@ -13,6 +13,7 @@ vi.mock("../../core/hooks/useErrorToast", () => ({ useErrorToast: vi.fn() }));
 vi.mock("@ant-design/icons", () => ({
   LogoutOutlined: () => null,
   SearchOutlined: () => null,
+  SettingOutlined: () => null,
   UserOutlined: () => null,
 }));
 vi.mock("react-router", () => ({
@@ -108,6 +109,11 @@ describe("AppRow", () => {
     expect(host.textContent).toContain("Bob");
   });
 
+  it("links a signed-in user to the settings", async () => {
+    const host = await mount({ me: bob, isLoading: false, error: null });
+    expect(host.querySelector('a[href="/settings"]')).not.toBeNull();
+  });
+
   it("logs a signed-in user out from the menu", async () => {
     const setMe = vi.fn();
     const host = await mount({ me: bob, isLoading: false, error: null }, setMe);
@@ -118,8 +124,9 @@ describe("AppRow", () => {
     // reload sign them back in.
     const response = Promise.withResolvers<void>();
     vi.mocked(logout).mockReturnValueOnce(response.promise);
-    const item = nullthrows(host.querySelector<HTMLElement>("[role=menuitem]"));
-    await act(() => item.click());
+    const items = host.querySelectorAll<HTMLElement>("[role=menuitem]");
+    const item = Array.from(items).find((it) => it.textContent === "Log out");
+    await act(() => nullthrows(item).click());
     expect(logout).toHaveBeenCalledOnce();
     expect(setMe).not.toHaveBeenCalled();
 

@@ -1,0 +1,25 @@
+.desktop {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 14rem minmax(0, 1fr);
+  /* Cancels the padding of `Frame`, so the sidebar touches its edges. */
+  height: calc(100% + var(--gutter));
+  margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--gutter));
+}
+
+.sidebar {
+  padding: var(--gutter) 0.75rem;
+  overflow: auto;
+  background: var(--color-background-secondary);
+  border-right: 1px solid var(--color-border);
+}
+
+.content {
+  padding: var(--gutter);
+  overflow: auto;
+}
+
+/* Aligns the section with the labels of the root view. */
+.mobileContent {
+  padding: 0 0.75rem;
+}

@@ -11,7 +11,13 @@ export const routes = {
     (typeof location === "string" ? splitPath(location) : location)
       .map((segment) => "/" + encodeSegment(segment))
       .join(""),
+  /** A section of the settings page, or its root when omitted. */
+  settings: (section?: SettingsSectionKey) =>
+    section ? `${SETTINGS_URL}/${section}` : SETTINGS_URL,
 };
+
+/** The last part of a settings section's URL. */
+export type SettingsSectionKey = "profile" | "authorization" | "oauth";
 
 /**
  * Reverses {@link routes.storage} on a raw pathname. `useParams` can't be used: it has
@@ -25,6 +31,7 @@ export const parseStorageUrl = (pathname: string): string[] =>
     .map(decodeSegment);
 
 const STORAGE_URL = "/storage";
+const SETTINGS_URL = "/settings";
 
 /** Like `encodeURIComponent`, but a space becomes `+`. A literal `+` is still escaped as `%2B`. */
 const encodeSegment = (segment: string): string =>

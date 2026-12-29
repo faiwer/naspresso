@@ -6,6 +6,7 @@ import { MeProvider } from "./com/me/MeProvider";
 import { withMe } from "./com/me/withMe";
 import { PreviewModalProvider } from "./com/previewModal/PreviewModalProvider";
 import { routes } from "./core/routes";
+import { SettingsPage } from "./pages/SettingsPage/SettingsPage";
 import { StoragePage } from "./pages/StoragePage";
 
 export const App = () => (
@@ -19,6 +20,10 @@ export const App = () => (
               element={<Navigate to={routes.storage()} replace />}
             />
             <Route path="/storage/*" element={<StoragePageWithMe />} />
+            <Route
+              path="/settings/:section?"
+              element={<SettingsPageWithMe />}
+            />
           </Routes>
         </PreviewModalProvider>
       </BrowserRouter>
@@ -27,3 +32,4 @@ export const App = () => (
 );
 
 const StoragePageWithMe = withMe(StoragePage, LoginForm);
+const SettingsPageWithMe = withMe(SettingsPage, LoginForm);
