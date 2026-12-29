@@ -10,7 +10,7 @@ pub use error::UserError;
 pub use password::verify_password;
 pub use permissions::Permissions;
 pub use store::{
-    NewUser, User, create_user, find_credentials, find_id_by_login, find_user, record_sign_in,
-    set_password,
+    NewUser, ProfileUpdate, User, create_user, find_credentials, find_id_by_login, find_user,
+    record_sign_in, set_password, update_profile,
 };
 pub use validate::{check_password, parse_email, parse_login, parse_name};

@@ -10,7 +10,7 @@ use thiserror::Error;
 
 use crate::{
     auth::AuthError, cancel::Cancelled, crypto::CryptoError, preview::PreviewCacheError,
-    storage::StorageError,
+    storage::StorageError, user::UserError, validation::FieldErrors,
 };
 
 /// Code sent to the client. The variant name is the wire value (`"WrongPassword"`).
@@ -27,6 +27,14 @@ pub enum ClientErrorCode {
     InvalidSize,
     CannotDecrypt,
     BadRequest,
+    Validation,
+    InvalidLogin,
+    LoginTaken,
+    InvalidName,
+    NameTaken,
+    InvalidEmail,
+    EmailTaken,
+    ShortPassword,
     Unauthorized,
     WrongCredentials,
     AccountDisabled,
@@ -38,12 +46,15 @@ pub enum ClientErrorCode {
     Internal,
 }
 
-/// `{ code, message }` body. `message` is the sentence a client shows when it
-/// has no copy for `code`.
+/// `{ code, message, fields? }` body. `message` is the sentence a client shows
+/// when it has no copy for `code`.
 #[derive(Debug, Serialize)]
 pub struct ClientError {
     pub code: ClientErrorCode,
     pub message: String,
+    /// Only for [`ClientErrorCode::Validation`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fields: Option<FieldErrors>,
 }
 
 impl ClientError {
@@ -51,6 +62,7 @@ impl ClientError {
         Self {
             code,
             message: message.into(),
+            fields: None,
         }
     }
 }
@@ -63,6 +75,9 @@ pub enum AppError {
         code: ClientErrorCode,
         message: String,
     },
+
+    #[error("some fields are not valid")]
+    Validation(FieldErrors),
 
     /// Nobody is signed in.
     #[error("sign in first")]
@@ -107,6 +122,7 @@ impl AppError {
     fn status(&self) -> StatusCode {
         match self {
             AppError::BadRequest { .. } => StatusCode::BAD_REQUEST,
+            AppError::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::Unauthorized | AppError::WrongCredentials => StatusCode::UNAUTHORIZED,
             AppError::AccountDisabled => StatusCode::FORBIDDEN,
             AppError::NotFound => StatusCode::NOT_FOUND,
@@ -122,6 +138,7 @@ impl AppError {
     fn code(&self) -> ClientErrorCode {
         match self {
             AppError::BadRequest { code, .. } => *code,
+            AppError::Validation(_) => ClientErrorCode::Validation,
             AppError::Unauthorized => ClientErrorCode::Unauthorized,
             AppError::WrongCredentials => ClientErrorCode::WrongCredentials,
             AppError::AccountDisabled => ClientErrorCode::AccountDisabled,
@@ -138,10 +155,17 @@ impl AppError {
         let code = self.code();
         let message = match self {
             AppError::Internal(_) => "internal server error".to_owned(),
-            AppError::BadRequest { message, .. } => message,
-            other => other.to_string(),
+            _ => self.to_string(),
         };
-        ClientError::new(code, message)
+        let fields = match self {
+            AppError::Validation(fields) => Some(fields),
+            _ => None,
+        };
+        ClientError {
+            code,
+            message,
+            fields,
+        }
     }
 }
 
@@ -161,6 +185,24 @@ impl From<AuthError> for AppError {
             | AuthError::Token(_)
             | AuthError::Database(_) => AppError::Internal(err.into()),
         }
+    }
+}
+
+impl From<UserError> for AppError {
+    fn from(err: UserError) -> Self {
+        let (field, code) = match err {
+            UserError::InvalidLogin => ("login", ClientErrorCode::InvalidLogin),
+            UserError::LoginTaken => ("login", ClientErrorCode::LoginTaken),
+            UserError::InvalidName => ("name", ClientErrorCode::InvalidName),
+            UserError::NameTaken => ("name", ClientErrorCode::NameTaken),
+            UserError::InvalidEmail => ("email", ClientErrorCode::InvalidEmail),
+            UserError::EmailTaken => ("email", ClientErrorCode::EmailTaken),
+            UserError::ShortPassword => ("password", ClientErrorCode::ShortPassword),
+            UserError::NotFound => return AppError::NotFound,
+            UserError::Hash(_) | UserError::Database(_) => return AppError::Internal(err.into()),
+        };
+        let error = ClientError::new(code, err.to_string());
+        AppError::Validation(FieldErrors::single(field, error))
     }
 }
 

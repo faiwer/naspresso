@@ -29,6 +29,17 @@ export const apiPost = async <T extends z.ZodType>(
   return decodeJson(response, schema);
 };
 
+/** Like {@link apiPost}, but a PATCH. */
+export const apiPatch = async <T extends z.ZodType>(
+  path: string,
+  schema: T,
+  body: JsonBody,
+  options: ApiRequestOptions = {},
+): Promise<z.infer<T>> => {
+  const response = await fetchOk(path, { ...options, method: "PATCH", body });
+  return decodeJson(response, schema);
+};
+
 /** POST `path` with a JSON body. The response has no body (`204`). */
 export const apiPostVoid = async (
   path: string,
@@ -98,6 +109,29 @@ export class HttpError extends ApiError {
   }
 }
 
+export type FieldError = {
+  /** Machine-readable, like `"NameTaken"`. */
+  code: string;
+  /** What to show when there is no better copy for `code`. */
+  message: string;
+};
+
+/** The server refused some fields of the request. */
+export class ValidationError extends HttpError {
+  /** Field name in camelCase → what is wrong with it. */
+  readonly fields: Record<string, FieldError>;
+
+  constructor(
+    status: number,
+    message: string | null,
+    code: string | null,
+    fields: Record<string, FieldError>,
+  ) {
+    super(status, message, code);
+    this.fields = fields;
+  }
+}
+
 /** Server returned a 2xx but the body didn't match the expected schema. */
 export class DecodeError extends ApiError {
   readonly issues: z.core.$ZodIssue[];
@@ -117,7 +151,7 @@ const DEV_DELAY_MAX_MS = 200;
 type JsonBody = Record<string, string | number | boolean | null>;
 
 interface FetchOptions extends ApiRequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH";
   body?: JsonBody;
   cache?: RequestCache;
 }
@@ -191,13 +225,22 @@ const readErrorBody = async (response: Response): Promise<HttpError> => {
 
   const body =
     raw && typeof raw === "object"
-      ? (raw as { code?: string; message?: string })
+      ? (raw as {
+          code?: string;
+          message?: string;
+          fields?: Record<string, FieldError>;
+        })
       : null;
-  return new HttpError(
-    response.status,
-    body?.message ?? null,
-    body?.code ?? null,
-  );
+  const message = body?.message ?? null;
+  const code = body?.code ?? null;
+  return body?.fields
+    ? new ValidationError(
+        response.status,
+        message,
+        code,
+        camelcaseKeys(body.fields),
+      )
+    : new HttpError(response.status, message, code);
 };
 
 const decodeJson = async <T extends z.ZodType>(

@@ -16,6 +16,7 @@ pub fn router(state: AppState) -> Router {
         .merge(media::router())
         .merge(storage::router())
         .merge(crypto::router())
+        .merge(auth::protected_router())
         .route_layer(middleware::from_fn(auth::require_session));
     let with_session =
         protected
@@ -62,7 +63,7 @@ mod tests {
     use std::path::Path;
 
     use axum::{
-        body::Body,
+        body::{Body, to_bytes},
         http::{Request, Response},
     };
     use chrono::Utc;
@@ -107,15 +108,52 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
     }
 
+    #[tokio::test]
+    async fn only_a_signed_in_user_edits_their_profile() {
+        let response = send(patch_me(r#"{"name":"Bob"}"#), None).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn every_invalid_profile_field_is_reported() {
+        let token = issue_token(&[0; 32], 1, Utc::now()).unwrap();
+        let request = patch_me(r#"{"name":"bob_smith","email":"bob"}"#);
+        let response = send(request, Some(&token)).await;
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let body = std::str::from_utf8(&body).unwrap();
+        assert!(body.contains(r#""code":"Validation""#), "{body}");
+        assert!(
+            body.contains(r#""email":{"code":"InvalidEmail","message":"email is not valid"}"#),
+            "{body}"
+        );
+        assert!(
+            body.contains(r#""name":{"code":"InvalidName","message":"name must"#),
+            "{body}"
+        );
+    }
+
+    fn patch_me(body: &'static str) -> Request<Body> {
+        Request::patch("/auth/me")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .unwrap()
+    }
+
     async fn get(path: &str, token: Option<&str>) -> Response<Body> {
+        send(Request::get(path).body(Body::empty()).unwrap(), token).await
+    }
+
+    async fn send(mut request: Request<Body>, token: Option<&str>) -> Response<Body> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let cache = std::env::temp_dir().join("naspresso-router-test");
-        let mut request = Request::get(path);
         if let Some(token) = token {
-            request = request.header(header::COOKIE, format!("naspresso-session={token}"));
+            let cookie = format!("naspresso-session={token}").parse().unwrap();
+            request.headers_mut().insert(header::COOKIE, cookie);
         }
         router(AppState::for_test(dir, cache))
-            .oneshot(request.body(Body::empty()).unwrap())
+            .oneshot(request)
             .await
             .unwrap()
     }

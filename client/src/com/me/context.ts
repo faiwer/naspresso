@@ -24,3 +24,9 @@ export const useMeContextX = (): MeContextValue =>
     useContext(MeContext),
     "useMeContextX must be used inside MeProvider",
   );
+
+/** For components that render only for a signed-in user, throws otherwise. */
+export const useMeX = (): { me: Me; setMe: MeContextValue["setMe"] } => {
+  const { me, setMe } = useMeContextX();
+  return { me: nullthrows(me, "useMeX needs a signed-in user"), setMe };
+};

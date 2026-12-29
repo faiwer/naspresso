@@ -11,3 +11,10 @@ export const MeIo = z.object({
 });
 
 export type Me = z.infer<typeof MeIo>;
+
+/** An omitted field stays as it is. */
+export type MeUpdate = {
+  name?: string;
+  /** Blank removes the email. */
+  email?: string;
+};

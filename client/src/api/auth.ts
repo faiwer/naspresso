@@ -1,9 +1,24 @@
-import { MeIo, type Me } from "./auth.io";
-import { apiGet, apiPost, apiPostVoid, type ApiRequestOptions } from "./core";
+import { MeIo, type Me, type MeUpdate } from "./auth.io";
+import {
+  apiGet,
+  apiPatch,
+  apiPost,
+  apiPostVoid,
+  type ApiRequestOptions,
+} from "./core";
 
 /** `GET /auth/me`: the signed-in user, or `null` when nobody is. */
 export const getMe = (options: ApiRequestOptions = {}): Promise<Me | null> =>
   apiGet("/auth/me", MeIo.nullable(), options);
+
+/**
+ * `PATCH /auth/me`: change the profile of the signed-in user. Rejects with a
+ * `ValidationError` when a value is malformed or already taken.
+ */
+export const updateMe = (
+  update: MeUpdate,
+  options: ApiRequestOptions = {},
+): Promise<Me> => apiPatch("/auth/me", MeIo, update, options);
 
 /**
  * `POST /auth/login`: start a session and store it in a cookie. `identifier` is a

@@ -91,3 +91,20 @@ export const isShallowEqual = (a: unknown, b: unknown): boolean => {
 
 export const updateIfChanged = <T>(prev: T, next: T): T =>
   isShallowEqual(prev, next) ? prev : next;
+
+export const isEmptyObj = (value: object): boolean =>
+  Object.keys(value).length === 0;
+
+/** The fields of `next` whose value differs from `prev`, compared with `Object.is`. */
+export const getChangedFields = <T extends object>(
+  prev: T,
+  next: T,
+): Partial<T> => {
+  const changed: Partial<T> = {};
+  for (const key of Object.keys(next) as (keyof T)[]) {
+    if (!Object.is(prev[key], next[key])) {
+      changed[key] = next[key];
+    }
+  }
+  return changed;
+};

@@ -1,9 +1,9 @@
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 
-use super::{login, logout, me};
+use super::{login, logout, me, update_me};
 use crate::state::AppState;
 
 /// Both write the session cookie themselves, so they must stay outside
@@ -17,4 +17,9 @@ pub fn public_router() -> Router<AppState> {
 /// Needs [`load_session`](super::load_session), but answers anonymous requests.
 pub fn session_router() -> Router<AppState> {
     Router::new().route("/auth/me", get(me::me))
+}
+
+/// Needs [`require_session`](super::require_session).
+pub fn protected_router() -> Router<AppState> {
+    Router::new().route("/auth/me", patch(update_me::update_me))
 }

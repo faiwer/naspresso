@@ -6,6 +6,7 @@ use super::{
     password::hash_password,
     validate::{check_password, parse_email, parse_login, parse_name},
 };
+use crate::db::Update;
 
 #[derive(Serialize, FromRow)]
 pub struct User {
@@ -38,6 +39,13 @@ pub struct NewUser<'a> {
     pub email: &'a str,
     pub password: &'a str,
     pub permissions: Permissions,
+}
+
+/// Input for [`update_profile`], already parsed. `None` keeps the current value.
+pub struct ProfileUpdate {
+    pub name: Option<String>,
+    /// `Some(None)` removes the email.
+    pub email: Option<Option<String>>,
 }
 
 /// Returns the id of the new user.
@@ -92,6 +100,29 @@ pub async fn find_credentials(
     .bind(identifier)
     .fetch_optional(pool)
     .await
+}
+
+/// Returns the updated user.
+pub async fn update_profile(
+    pool: &PgPool,
+    user_id: i32,
+    ProfileUpdate { name, email }: ProfileUpdate,
+) -> Result<User, UserError> {
+    if name.is_none() && email.is_none() {
+        return find_user(pool, user_id).await?.ok_or(UserError::NotFound);
+    }
+
+    let mut query = Update::new("users");
+    if let Some(name) = name {
+        query.set("name", name);
+    }
+    if let Some(email) = email {
+        query.set("email", email);
+    }
+    query
+        .and_where("id = $", (user_id,))
+        .returning("id, login, name, email, permissions");
+    query.fetch_optional(pool).await?.ok_or(UserError::NotFound)
 }
 
 pub async fn record_sign_in(pool: &PgPool, user_id: i32) -> Result<(), sqlx::Error> {

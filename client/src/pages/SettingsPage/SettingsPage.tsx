@@ -5,8 +5,7 @@ import { BreadcrumbItem } from "../../com/layout/breadcrumbs/BreadcrumbItem";
 import { MobileBreadcrumbs } from "../../com/layout/breadcrumbs/MobileBreadcrumbs";
 import { Frame } from "../../com/layout/Frame";
 import { PageTitle } from "../../com/layout/PageTitle";
-import { useMeContextX } from "../../com/me/context";
-import { nullthrows } from "../../core/helpers/nullthrows";
+import { useMeX } from "../../com/me/context";
 import { useMediaQuery } from "../../core/hooks/useMediaQuery";
 import { routes, type SettingsSectionKey } from "../../core/routes";
 import { SettingsNav } from "./layout/SettingsNav";
@@ -20,11 +19,11 @@ import styles from "./SettingsPage.module.css";
  * root, their list.
  */
 export const SettingsPage = () => {
-  const { me } = useMeContextX();
+  const { me } = useMeX();
   const { section: key } = useParams<{ section: SettingsSectionKey }>();
   const mobile = useMediaQuery("(width < 61rem)");
 
-  const groups = getSettingsGroups(nullthrows(me));
+  const groups = getSettingsGroups(me);
   const sections = groups.flatMap((group) => group.sections);
   const activeSection = sections.find((section) => section.key === key);
 

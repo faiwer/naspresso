@@ -11,8 +11,8 @@ pub enum UserError {
     InvalidLogin,
 
     #[error(
-        "name must have letters, and only spaces, hyphens, periods, middle dots or apostrophes \
-         besides them"
+        "name must have letters, and only digits, spaces, hyphens, periods, middle dots \
+         or apostrophes besides them"
     )]
     InvalidName,
 

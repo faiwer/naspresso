@@ -16,6 +16,7 @@ mod state;
 mod storage;
 mod telemetry;
 mod user;
+mod validation;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {

@@ -35,6 +35,10 @@ vi.mock("@ant-design/icons", () => ({
   UserOutlined: () => null,
 }));
 
+vi.mock("./ProfileSettings/ProfileSettings", () => ({
+  ProfileSettings: () => <h2>Profile</h2>,
+}));
+
 type LinkProps = { to: string; children: ReactNode };
 
 const router = vi.hoisted(() => ({

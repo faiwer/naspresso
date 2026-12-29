@@ -1,5 +1,15 @@
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  /* The height of a button, so the body doesn't jump when one appears. */
+  min-height: 2rem;
+  margin-bottom: 1rem;
+}
+
 .title {
-  margin: 0 0 1rem;
+  margin: 0;
   font-size: 1.25rem;
   font-weight: 600;
 }

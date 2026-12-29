@@ -17,14 +17,14 @@ pub fn parse_login(raw: &str) -> Result<String, UserError> {
     Ok(login.to_owned())
 }
 
-/// Trim and check a display name: letters of any script, plus the punctuation
-/// found in real names.
+/// Trim and check a display name: letters and digits of any script, plus the
+/// punctuation found in real names. At least one letter is required.
 pub fn parse_name(raw: &str) -> Result<String, UserError> {
     let name = raw.trim();
     let is_valid = name.chars().any(char::is_alphabetic)
-        && name
-            .chars()
-            .all(|char| char.is_alphabetic() || matches!(char, ' ' | '-' | '.' | '·' | '\'' | '’'));
+        && name.chars().all(|char| {
+            char.is_alphanumeric() || matches!(char, ' ' | '-' | '.' | '·' | '\'' | '’')
+        });
     if !is_valid {
         return Err(UserError::InvalidName);
     }
@@ -86,6 +86,7 @@ mod tests {
             "J. R. Müller",
             "李小龙",
             "迈克尔·乔丹",
+            "Bob2",
         ] {
             assert!(parse_name(name).is_ok(), "{name}");
         }
@@ -96,7 +97,7 @@ mod tests {
         for name in [
             "  ",
             "-.'",
-            "Bob1",
+            "123",
             "bob_smith",
             "bob@home",
             "Bob\tSmith",
