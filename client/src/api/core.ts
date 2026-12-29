@@ -85,10 +85,10 @@ export class ApiError extends Error {
 /** Network-level failure: offline, DNS, fetch threw, etc. */
 export class NetworkError extends ApiError {}
 
-/** Server returned a non-2xx response with an `{ error, message }` body. */
+/** Server returned a non-2xx response with a `{ code, message }` body. */
 export class HttpError extends ApiError {
   readonly status: number;
-  /** The server's machine-readable `error` code, like `"not_found"`. `null` if the body was unreadable. */
+  /** The server's machine-readable code, like `"NotFound"`. `null` if the body was unreadable. */
   readonly code: string | null;
 
   constructor(status: number, message: string | null, code: string | null) {
@@ -191,12 +191,12 @@ const readErrorBody = async (response: Response): Promise<HttpError> => {
 
   const body =
     raw && typeof raw === "object"
-      ? (raw as { error?: string; message?: string })
+      ? (raw as { code?: string; message?: string })
       : null;
   return new HttpError(
     response.status,
     body?.message ?? null,
-    body?.error ?? null,
+    body?.code ?? null,
   );
 };
 

@@ -94,6 +94,9 @@ alwaysApply: true
   is a real result.
 - A context and the hooks that read it share one file. `PreviewQueueContext`
   and `usePreviewQueueContextX` both live in `context.ts`.
+- Never pass an object literal to a context provider: every render makes a new
+  object, so all consumers re-render even when no field changed. Build the
+  value with `useMemo`, and its functions with `useStableCallback`.
 - Errors nobody handles go to `trackError` (`core/errors`), not `console`.
 - No reflexive `useCallback` / `useMemo`.
 - Conditional or combined class names go through `clsx`:
