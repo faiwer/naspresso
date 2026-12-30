@@ -8,12 +8,13 @@ export const query = async <Row extends QueryResultRow>(
   params: unknown[] = [],
 ): Promise<Row[]> => (await pool.query<Row>(sql, params)).rows;
 
-/** Empties every table, except the list of applied migrations. */
+/** Empties every table, except the applied migrations and PostGIS's own. */
 export const resetDatabase = async (): Promise<void> => {
   const tables = await query<{ name: string }>(
     `SELECT quote_ident(tablename) AS name
      FROM pg_tables
-     WHERE schemaname = 'public' AND tablename <> '_sqlx_migrations'`,
+     WHERE schemaname = 'public'
+       AND tablename NOT IN ('_sqlx_migrations', 'spatial_ref_sys')`,
   );
   const names = tables.map(({ name }) => name).join(", ");
   await query(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
