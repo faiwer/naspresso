@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 export const formatDateTime = (timestamp: number): string =>
   dateTimeFormat.format(timestamp);
 
+/** Medium date in the user's locale, e.g. `Oct 28, 2026`. */
+export const formatDate = (timestamp: number): string =>
+  dateFormat.format(timestamp);
+
 /** `remainingMs` as whole minutes, or seconds once under a minute. */
 export const formatLockRemaining = (remainingMs: number): string => {
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -22,6 +26,8 @@ export const useCountdown = (deadline: number): number => {
   }, []);
   return deadline - now;
 };
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

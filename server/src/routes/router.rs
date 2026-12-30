@@ -86,6 +86,7 @@ mod tests {
             "/media/preview/small/a.jpg",
             "/media/peek/10/10/a.jpg",
             "/admin/oauth-providers",
+            "/admin/users",
             "/oauth/links",
         ] {
             let response = get(path, None).await;
@@ -106,6 +107,40 @@ mod tests {
         let token = token_signed_with([0; 32]);
         let response = get("/admin/oauth-providers", Some(&token)).await;
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn each_admin_permission_opens_only_its_own_section() {
+        let users = token_with(Permissions::SIGN_IN | Permissions::MANAGE_USERS);
+        let response = get("/admin/oauth-providers", Some(&users)).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+        let settings = token_with(Permissions::SIGN_IN | Permissions::MANAGE_SETTINGS);
+        let response = get("/admin/users", Some(&settings)).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn admins_cannot_lock_themselves_out() {
+        let token = token_with(Permissions::all());
+        for permissions in [
+            Permissions::SIGN_IN | Permissions::MANAGE_SETTINGS,
+            Permissions::MANAGE_USERS | Permissions::MANAGE_SETTINGS,
+        ] {
+            let body = format!(r#"{{"permissions":{}}}"#, permissions.bits());
+            let request = Request::patch("/admin/users/1")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body))
+                .unwrap();
+            let response = send(request, Some(&token)).await;
+            assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        }
+
+        let request = Request::delete("/admin/users/1")
+            .body(Body::empty())
+            .unwrap();
+        let response = send(request, Some(&token)).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -163,6 +198,11 @@ mod tests {
     fn token_signed_with(secret: [u8; 32]) -> String {
         let claims = Claims::new(1, "Bob".into(), Permissions::SIGN_IN, Utc::now());
         issue_token(&secret, &claims).unwrap()
+    }
+
+    fn token_with(permissions: Permissions) -> String {
+        let claims = Claims::new(1, "Bob".into(), permissions, Utc::now());
+        issue_token(&[0; 32], &claims).unwrap()
     }
 
     fn patch_me(body: &'static str) -> Request<Body> {

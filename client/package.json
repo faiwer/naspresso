@@ -20,6 +20,7 @@
     "antd": "6.3.7",
     "camelcase-keys": "10.0.2",
     "clsx": "2.1.1",
+    "fuzzysort": "4.0.2",
     "react": "npm:@faiwer/react@^19.0.19",
     "react-dom": "npm:@faiwer/react-dom@^19.0.7",
     "react-router": "7.18.5",

@@ -6,6 +6,7 @@ import { LoginForm } from "../models/LoginForm";
 import { OAuthSettings } from "../models/OAuthSettings";
 import { PasswordForm } from "../models/PasswordForm";
 import { TopBar } from "../models/TopBar";
+import { UsersSettings } from "../models/UsersSettings";
 import { CHROMIUM_PATH } from "./env";
 import { startFakeOAuth, type FakeOAuth } from "./fakeOAuth";
 
@@ -30,6 +31,7 @@ export const test = baseTest.extend<Models & TestServices, WorkerServices>({
   oauthSettings: ({ page }, use) => use(new OAuthSettings(page)),
   passwordForm: ({ page }, use) => use(new PasswordForm(page)),
   topBar: ({ page }, use) => use(new TopBar(page)),
+  usersSettings: ({ page }, use) => use(new UsersSettings(page)),
 
   oauth: async ({ oauthServer }, use) => {
     oauthServer.reset();
@@ -54,6 +56,7 @@ type Models = {
   oauthSettings: OAuthSettings;
   passwordForm: PasswordForm;
   topBar: TopBar;
+  usersSettings: UsersSettings;
 };
 
 type TestServices = {

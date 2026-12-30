@@ -1,7 +1,13 @@
 import type { Me } from "../../api/auth.io";
 
-export const hasPermission = (me: Me, permission: Permission): boolean =>
-  (me.permissions & permission) === permission;
+export const hasPermission = (
+  user: Pick<Me, "permissions">,
+  permission: Permission,
+): boolean => (user.permissions & permission) === permission;
+
+/** Whether the user may do anything besides signing in. */
+export const isAdmin = (user: Pick<Me, "permissions">): boolean =>
+  (user.permissions & ~Permissions.SIGN_IN) !== 0;
 
 /** Mirrors `Permissions` in `server/src/user/permissions.rs`. */
 export const Permissions = {

@@ -18,7 +18,7 @@ pub(super) async fn create_admin(pool: &PgPool) -> anyhow::Result<()> {
     let email = prompt("Email (optional): ", user::parse_email)?;
     let password = prompt_new_password()?;
 
-    let id = user::create_user(
+    let created = user::create_user(
         pool,
         NewUser {
             login: &login,
@@ -30,6 +30,6 @@ pub(super) async fn create_admin(pool: &PgPool) -> anyhow::Result<()> {
     )
     .await?;
 
-    println!("Created admin \"{login}\" (id {id})");
+    println!("Created admin \"{login}\" (id {})", created.user.id);
     Ok(())
 }

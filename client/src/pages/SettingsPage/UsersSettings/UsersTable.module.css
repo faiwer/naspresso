@@ -1,0 +1,32 @@
+/* Reaches the edges of the section, while the text stays aligned with its title. */
+.root {
+  /* `!important` here and below beats antd's own styles. */
+  max-width: none !important;
+  margin: calc(-1 * var(--section-gutter)) calc(-1 * var(--section-gutter)) 0;
+
+  tr > :first-child {
+    padding-inline-start: var(--section-gutter) !important;
+    border-start-start-radius: 0 !important;
+  }
+
+  tr > :last-child {
+    padding-inline-end: var(--section-gutter) !important;
+    border-start-end-radius: 0 !important;
+  }
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+}
+
+/* With `width: 1` the column takes only what its content needs; the name column gets the rest. */
+.shrink {
+  white-space: nowrap;
+}

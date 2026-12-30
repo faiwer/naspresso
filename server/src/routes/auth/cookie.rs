@@ -1,10 +1,12 @@
 use axum::http::{HeaderMap, HeaderValue, header};
+use chrono::Utc;
 
 use crate::{
-    auth::SESSION_LIFETIME,
+    auth::{self, AuthError, Claims, SESSION_LIFETIME},
     config::Config,
     error::AppError,
     routes::cookie::{cookie_value, set_cookie},
+    user::User,
 };
 
 const SESSION_COOKIE: &str = "naspresso-session";
@@ -19,6 +21,17 @@ pub(in crate::routes) fn session_cookie(
         token,
         SESSION_LIFETIME.num_seconds(),
     )
+}
+
+/// For users who changed something about themselves that the session carries.
+pub(in crate::routes) fn renewed_session_cookie(
+    config: &Config,
+    user: &User,
+) -> Result<HeaderValue, AppError> {
+    let claims = Claims::new(user.id, user.name.clone(), user.permissions(), Utc::now());
+    let token =
+        auth::issue_token(config.jwt_secret.as_bytes(), &claims).map_err(AuthError::from)?;
+    session_cookie(config, &token)
 }
 
 /// Tells the browser to drop the session cookie.

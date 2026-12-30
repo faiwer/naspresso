@@ -4,12 +4,10 @@ use axum::{
     http::header,
     response::{IntoResponse, Response},
 };
-use chrono::Utc;
 use serde::Deserialize;
 
-use super::{cookie::session_cookie, session::Identity};
+use super::{cookie::renewed_session_cookie, session::Identity};
 use crate::{
-    auth::{self, AuthError, Claims},
     error::AppError,
     state::AppState,
     user::{self, ProfileUpdate},
@@ -43,9 +41,6 @@ pub(super) async fn update_me(
     }
 
     // Actualize the new name in the session cookie.
-    let claims = Claims::new(user.id, user.name.clone(), user.permissions(), Utc::now());
-    let token =
-        auth::issue_token(state.config.jwt_secret.as_bytes(), &claims).map_err(AuthError::from)?;
-    let cookie = session_cookie(&state.config, &token)?;
+    let cookie = renewed_session_cookie(&state.config, &user)?;
     Ok(([(header::SET_COOKIE, cookie)], Json(user)).into_response())
 }

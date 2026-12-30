@@ -35,6 +35,7 @@ pub enum ClientErrorCode {
     InvalidEmail,
     EmailTaken,
     ShortPassword,
+    SelfLockout,
     InvalidClientId,
     InvalidClientSecret,
     Unauthorized,

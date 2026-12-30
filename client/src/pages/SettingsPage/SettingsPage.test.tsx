@@ -32,6 +32,7 @@ vi.mock("@ant-design/icons", () => ({
   ApiOutlined: () => null,
   LockOutlined: () => null,
   SettingFilled: () => null,
+  TeamOutlined: () => null,
   UserOutlined: () => null,
 }));
 
@@ -45,6 +46,10 @@ vi.mock("./AuthorizationSettings/AuthorizationSettings", () => ({
 
 vi.mock("./OAuthSettings/OAuthSettings", () => ({
   OAuthSettings: () => <h2>OAuth</h2>,
+}));
+
+vi.mock("./UsersSettings/UsersSettings", () => ({
+  UsersSettings: () => <h2>Users</h2>,
 }));
 
 type LinkProps = { to: string; children: ReactNode };

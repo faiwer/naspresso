@@ -1,0 +1,11 @@
+.actions {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.search {
+  max-width: 20rem;
+}

@@ -17,7 +17,11 @@ export const routes = {
 };
 
 /** The last part of a settings section's URL. */
-export type SettingsSectionKey = "profile" | "authorization" | "oauth";
+export type SettingsSectionKey =
+  | "profile"
+  | "authorization"
+  | "users"
+  | "oauth";
 
 /**
  * Reverses {@link routes.storage} on a raw pathname. `useParams` can't be used: it has

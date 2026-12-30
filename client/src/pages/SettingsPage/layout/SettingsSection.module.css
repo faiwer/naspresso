@@ -13,3 +13,25 @@
   font-size: 1.25rem;
   font-weight: 600;
 }
+
+.scrollable {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+
+  .header {
+    flex-shrink: 0;
+    margin: 0 calc(-1 * var(--section-gutter));
+    padding: 0 var(--section-gutter) 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+/* Reaches the edges of the page, so the scrollbar is there too. */
+.body {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--section-gutter)) calc(-1 * var(--gutter));
+  padding: var(--section-gutter) var(--section-gutter) var(--gutter);
+  overflow: auto;
+}

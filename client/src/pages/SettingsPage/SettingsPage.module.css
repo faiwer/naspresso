@@ -15,11 +15,20 @@
 }
 
 .content {
+  /* The space on the sides of a section. */
+  --section-gutter: var(--gutter);
+
   padding: var(--gutter);
   overflow: auto;
 }
 
 /* Aligns the section with the labels of the root view. */
 .mobileContent {
+  --section-gutter: calc(var(--gutter) + 0.75rem);
+
   padding: 0 0.75rem;
+}
+
+.mobileContent:has(> [data-scrollable]) {
+  height: 100%;
 }
