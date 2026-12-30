@@ -74,11 +74,11 @@
   white-space: nowrap;
 }
 
-.folder {
-  color: var(--color-folder);
+.dir {
+  color: var(--color-dir);
 
   .item:hover & {
-    color: var(--color-folder-hover);
+    color: var(--color-dir-hover);
   }
 }
 

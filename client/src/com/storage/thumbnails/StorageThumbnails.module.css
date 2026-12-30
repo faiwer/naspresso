@@ -80,8 +80,8 @@
   font-size: 5rem;
 }
 
-.folder {
-  color: var(--color-folder);
+.dir {
+  color: var(--color-dir);
 }
 
 .file {

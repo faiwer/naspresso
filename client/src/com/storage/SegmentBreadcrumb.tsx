@@ -1,5 +1,6 @@
 import { DatabaseFilled, LockFilled, UnlockFilled } from "@ant-design/icons";
 
+import { isEncryptedDir } from "../../api/storage";
 import type { Encryption } from "../../api/storage.io";
 import { routes } from "../../core/routes";
 import { BreadcrumbItem } from "../layout/breadcrumbs/BreadcrumbItem";
@@ -20,7 +21,7 @@ export const SegmentBreadcrumb = ({
   return (
     <BreadcrumbItem
       Icon={
-        isEncryptedFolder(segment)
+        isEncryptedDir(segment)
           ? encryption === "locked"
             ? LockFilled
             : UnlockFilled
@@ -31,8 +32,6 @@ export const SegmentBreadcrumb = ({
     />
   );
 };
-
-const isEncryptedFolder = (segment: string) => segment.endsWith(".nped");
 
 export const makeStorageBreadcrumb = (segments: string[]) => ({
   title: (

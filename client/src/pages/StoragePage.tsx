@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "react-router";
 
-import { isWithinEncryptedFolder } from "../api/storage";
+import { isWithinEncryptedDir } from "../api/storage";
 import { Frame } from "../com/layout/Frame";
 import { PageTitle } from "../com/layout/PageTitle";
 import { EncryptionPanel } from "../com/storage/encryption/EncryptionPanel";
@@ -54,7 +54,7 @@ export const StoragePage = () => {
       }
     >
       <PageTitle title={segments.at(-1) ?? "Storage"} />
-      {isWithinEncryptedFolder(segments) && (
+      {isWithinEncryptedDir(segments) && (
         <EncryptionPanel
           key={path}
           segments={segments}

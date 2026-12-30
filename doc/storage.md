@@ -31,14 +31,14 @@ Each item is either a directory or a file. `kind` is `dir` or `file`.
   "created_at": 1710000000000,
   "size": 12345,
   "mime": "image/jpeg",
-  "image": { "width": 4032, "height": 3024, "hdr": "none", "animated": false, "geo": { "lat": 48.85837, "lng": 2.29448, "country": "FR" } },
+  "image": { "width": 4032, "height": 3024, "hdr": "none", "animated": false, "geo": { "lat": 48.85837, "lng": 2.29448, "country": "FR" }, "taken_at": "2024-05-01T12:30:00" },
   "has_preview": true
 }
 ```
 
 `location` is the path of the directory the item is in, inside `STORAGE`. For a directory that is its parent, not its own path. It is `/` at the top of `STORAGE`, and otherwise has a leading slash and no trailing one. Its names are the ones on disk.
 
-`modified_at` and `created_at` are Unix milliseconds. `created_at` is `null` when the filesystem has no birth time. `size` is bytes. `image` is present only when the file's headers were read as an image: upright pixel size, how it carries HDR (`none`, `unknown`, `gain_map`, `pq`, `hlg`, `fake`), whether it has frames, and where it was taken. `geo` is the position from EXIF in degrees, `none` without one, or `unknown` when the file has EXIF that is too costly to read in a listing. Its `country` is a two-letter code looked up from the position on every listing, not cached, and `null` outside any country. `has_preview` is true when that image data is present and a preview bundle for this version of the file is already on disk, so asking for a thumbnail will not wait on a render.
+`modified_at` and `created_at` are Unix milliseconds. `created_at` is `null` when the filesystem has no birth time. `size` is bytes. `image` is present only when the file's headers were read as an image: upright pixel size, how it carries HDR (`none`, `unknown`, `gain_map`, `pq`, `hlg`, `fake`), whether it has frames, and where and when it was taken. `geo` is the position from EXIF in degrees, `none` without one, or `unknown` when the file has EXIF that is too costly to read in a listing. Its `country` is a two-letter code looked up from the position on every listing, not cached, and `null` outside any country. `taken_at` is the EXIF capture date (`DateTimeOriginal`) in the camera's local time, without a time zone. It is `null` when it is missing, malformed, outside 1950 to 2086, or too costly to read. `has_preview` is true when that image data is present and a preview bundle for this version of the file is already on disk, so asking for a thumbnail will not wait on a render.
 
 ### What gets listed
 
@@ -52,13 +52,24 @@ The cursor is the kind and name of the last item on the page, so the next page s
 
 A known non-image extension is typed from the extension table. The file is not opened. An `.npe` file is `naspresso/npe`. When a file is sniffed, a header of `NSPE` is that same type.
 
-An image extension is probed from its headers. That probe supplies both `mime` and `image`. If the headers cannot be read, the entry falls back to the extension and `image` is omitted.
+An image extension is probed from its headers. That probe supplies both `mime` and `image`. `image` is possible for JPEG, PNG, AVIF, HEIF, HEIC, JPEG XL, GIF, WebP, BMP and TIFF. For any other type, or when the headers cannot be read, `mime` is kept and `image` is `null`.
 
 A file with no known extension is `application/octet-stream` when it is empty or larger than 512 KiB. Otherwise the first 4 KiB are sniffed: magic bytes win, and a file that looks like text becomes `text/plain`.
 
 Image probes and those sniffs are remembered on the file as the extended attribute `user.naspresso.file`. A later listing reads the attribute before opening. It trusts the record only when the record's version is supported and the time it was captured is at least the file's modification time, so a save replaces a stale record. The attribute is written after the JSON has been returned. A listing does not wait on that write. Files that were not opened are not written.
 
-The captured time is the clock time of the read, not the file's own modification time. Writing the attribute changes the file's ctime only, so it does not invalidate this record or the preview fingerprint below.
+The captured time is the clock time of the read, not the file's own modification time. Writing the attribute changes the file's ctime only, so it does not invalidate this record or the preview fingerprint below. The captured time is stored in whole seconds, rounded down, and compared with the full modification time. A file listed in the same second it was saved is therefore probed again by the next listing.
+
+The record is a version byte, 4, and a body. Numbers are little-endian.
+
+```text
+image:   flags: u8 | captured: u32 | format: u8 | width: u32 | height: u32 | geo: 6 bytes | taken: u32
+string:  flags: u8 | captured: u32 | length: u8 | mime
+```
+
+`flags` has bit 0 for an image, bit 1 for an animated one, and bits 2 to 4 for the HDR kind. The other bits are zero. `captured` counts seconds from 1970, `taken` from 1950, where 0 is no date. An unknown flag, HDR kind or format is a record that is not trusted.
+
+On an `.npe` file in an unlocked folder the body is encrypted, with the decrypted name as the tweak. Four zero bytes come before it and random bytes after it, up to 54 bytes. The zeros show that the name and the key were right. The fixed length hides whether the file is an image.
 
 ## Preview bundles
 

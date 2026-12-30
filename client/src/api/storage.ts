@@ -49,10 +49,10 @@ type ListStorageOptions = Omit<ApiRequestOptions, "query"> & {
   limit?: number;
 };
 
-export const isEncryptedFolder = (segment: string) => segment.endsWith(".nped");
+export const isEncryptedDir = (segment: string) => segment.endsWith(".nped");
 
-export const isWithinEncryptedFolder = (segments: string[]): boolean =>
-  segments.some(isEncryptedFolder);
+export const isWithinEncryptedDir = (segments: string[]): boolean =>
+  segments.some(isEncryptedDir);
 
 /**
  * The innermost `.nped` directory on `segments`. Unlock cookies are stored for
@@ -61,7 +61,7 @@ export const isWithinEncryptedFolder = (segments: string[]): boolean =>
 export const getEncryptedDirPath = (segments: string[]): string | null => {
   let end = -1;
   for (let index = 0; index < segments.length; index++) {
-    if (isEncryptedFolder(segments[index])) {
+    if (isEncryptedDir(segments[index])) {
       end = index;
     }
   }

@@ -2,8 +2,8 @@ import clsx from "clsx";
 
 import type { StorageEntry } from "../../../api/storage.io";
 import { getExtension } from "../../../core/helpers/path";
+import { DirIcon } from "../../DirIcon/DirIcon";
 import { FileIcon } from "../../fileIcon/FileIcon";
-import { FolderIcon } from "../../FolderIcon/FolderIcon";
 import { ImagePreview } from "./ImagePreview";
 
 import styles from "./StorageMasonry.module.css";
@@ -17,8 +17,8 @@ type TilePreviewProps = {
 export const TilePreview = ({ entry, index }: TilePreviewProps) => {
   if (entry.kind === "dir") {
     return (
-      <div className={clsx(styles.icon, styles.folder)}>
-        <FolderIcon name={entry.name} />
+      <div className={clsx(styles.icon, styles.dir)}>
+        <DirIcon name={entry.name} />
         <span className={styles.name}>{entry.name}</span>
       </div>
     );

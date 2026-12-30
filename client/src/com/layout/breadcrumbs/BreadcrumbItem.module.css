@@ -6,7 +6,7 @@
 
 .icon {
   flex-shrink: 0;
-  color: var(--color-folder);
+  color: var(--color-dir);
 }
 
 .label {

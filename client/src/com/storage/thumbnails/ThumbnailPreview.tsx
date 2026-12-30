@@ -2,8 +2,8 @@ import clsx from "clsx";
 
 import type { StorageEntry } from "../../../api/storage.io";
 import { getExtension } from "../../../core/helpers/path";
+import { DirIcon } from "../../DirIcon/DirIcon";
 import { FileIcon } from "../../fileIcon/FileIcon";
-import { FolderIcon } from "../../FolderIcon/FolderIcon";
 import { ImagePreview } from "./ImagePreview";
 
 import styles from "./StorageThumbnails.module.css";
@@ -18,8 +18,8 @@ type ThumbnailPreviewProps = {
 export const ThumbnailPreview = ({ entry, index }: ThumbnailPreviewProps) => {
   if (entry.kind === "dir") {
     return (
-      <div className={clsx(styles.icon, styles.folder)}>
-        <FolderIcon name={entry.name} />
+      <div className={clsx(styles.icon, styles.dir)}>
+        <DirIcon name={entry.name} />
       </div>
     );
   }
