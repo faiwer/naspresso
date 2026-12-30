@@ -306,6 +306,72 @@ fn a_cached_read_is_reused_until_the_file_is_newer() {
     assert_eq!(reread.pending.len(), 2);
 }
 
+#[tokio::test]
+async fn reads_files_of_many_dirs_in_the_given_order() {
+    let tmp = TempDir::new("read-files");
+    tmp.dir("a").dir("b");
+    for path in ["a/1.jpg", "b/2.jpg", "3.jpg"] {
+        fs::write(tmp.0.join(path), tiny_jpeg(4, 5)).unwrap();
+    }
+
+    let files = [("/b", "2.jpg"), ("/", "3.jpg"), ("/a", "1.jpg")];
+    let read = read(&tmp.0, &files).await;
+    let found: Vec<_> = read
+        .entries
+        .iter()
+        .map(|entry| match entry {
+            Entry::File(file) => (file.location.as_str(), file.name.as_str()),
+            Entry::Dir(dir) => panic!("{} is a directory", dir.name),
+        })
+        .collect();
+    assert_eq!(found, files);
+    assert_eq!(read.pending.len(), 3);
+}
+
+#[tokio::test]
+async fn skips_files_that_are_gone_or_not_images() {
+    let tmp = TempDir::new("read-gone");
+    tmp.dir("dir.jpg").file("notes.txt").file("broken.jpg");
+    fs::write(tmp.0.join("good.jpg"), tiny_jpeg(4, 5)).unwrap();
+
+    let read = read(
+        &tmp.0,
+        &[
+            ("/", "missing.jpg"),
+            ("/missing", "good.jpg"),
+            ("/", "dir.jpg"),
+            ("/", "notes.txt"),
+            ("/", "broken.jpg"),
+            ("/", "good.jpg"),
+        ],
+    )
+    .await;
+    assert_eq!(names(&read.entries), ["good.jpg"]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn does_not_read_files_through_symlinks() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = TempDir::new("read-symlinks");
+    tmp.dir("real");
+    fs::write(tmp.0.join("real/a.jpg"), tiny_jpeg(4, 5)).unwrap();
+    symlink(tmp.0.join("real"), tmp.0.join("linked")).unwrap();
+    symlink(tmp.0.join("real/a.jpg"), tmp.0.join("link.jpg")).unwrap();
+
+    let read = read(&tmp.0, &[("/linked", "a.jpg"), ("/", "link.jpg")]).await;
+    assert!(read.entries.is_empty());
+}
+
+async fn read(root: &Path, files: &[(&str, &str)]) -> files::ReadFiles {
+    let files = files
+        .iter()
+        .map(|(location, name)| ((*location).to_owned(), (*name).to_owned()))
+        .collect();
+    read_files(root, files, |_, _| false).await.unwrap()
+}
+
 fn file<'a>(page: &'a ListPage, name: &str) -> &'a File {
     match page.entries.iter().find(|entry| entry.name() == name) {
         Some(Entry::File(file)) => file,

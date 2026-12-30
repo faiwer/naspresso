@@ -10,7 +10,7 @@ mod xattr;
 
 pub use entities::{Dir, Entry, EntryKind, File};
 pub use error::StorageError;
-pub use list::{Encryption, EntryKey, list_dir};
+pub use list::{Encryption, EntryKey, list_dir, read_files};
 pub(crate) use mime::{SNIFF_LEN, sniff_mime};
 pub use path::{resolve, to_location};
 pub use read::open_file;

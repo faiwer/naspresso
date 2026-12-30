@@ -8,13 +8,14 @@ use tower_http::compression::{
     predicate::{DefaultPredicate, Predicate},
 };
 
-use super::{admin, auth, crypto, detach::detach, health, media, oauth, storage};
+use super::{admin, auth, crypto, detach::detach, geo, health, media, oauth, storage};
 use crate::state::AppState;
 
 pub fn router(state: AppState) -> Router {
     let protected = Router::new()
         .merge(media::router())
         .merge(storage::router())
+        .merge(geo::router())
         .merge(crypto::router())
         .merge(auth::protected_router())
         .merge(oauth::protected_router())
@@ -88,6 +89,8 @@ mod tests {
             "/admin/oauth-providers",
             "/admin/users",
             "/oauth/links",
+            "/geo/clusters",
+            "/geo/files",
         ] {
             let response = get(path, None).await;
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
@@ -100,6 +103,29 @@ mod tests {
         let response = get("/storage/ls", Some(&token)).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert!(!response.headers().contains_key(header::SET_COOKIE));
+    }
+
+    #[tokio::test]
+    async fn bad_map_parameters_are_client_errors() {
+        let token = token_signed_with([0; 32]);
+        for path in [
+            "/geo/clusters",
+            "/geo/clusters?z=2&min_x=0&min_y=0&max_x=0&max_y=0",
+            "/geo/clusters?z=8&min_x=1&min_y=0&max_x=0&max_y=0",
+            "/geo/files?z=abc&x=0&y=0",
+            "/geo/files?z=8&x=-1&y=0",
+            "/geo/files?z=8&x=256&y=0",
+            "/geo/files?z=8&x=0&y=0&limit=0",
+            "/geo/files?z=8&x=0&y=0&limit=101",
+            "/geo/files?z=8&x=0&y=0&limit=-1",
+            "/geo/files?z=8&x=0&y=0&cursor=a",
+        ] {
+            let response = get(path, Some(&token)).await;
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
+            let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            let body = std::str::from_utf8(&body).unwrap();
+            assert!(body.contains(r#""code":"BadRequest""#), "{path}: {body}");
+        }
     }
 
     #[tokio::test]

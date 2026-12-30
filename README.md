@@ -3,6 +3,7 @@
 - `server/` — Rust server on axum (`cargo run`, listens on `HOST`:`PORT` and serves the `STORAGE` directory; `API_PREFIX`, `NPE_SEAL_KEY`, `JWT_SECRET`, `HTTPS` and `PUBLIC_URL` are required too, e.g. in `server/.env`)
 - `client/` — Vite + TypeScript (`npm run dev -w client`)
 - [Storage](doc/storage.md) — how `GET /storage/ls` builds a page, and how preview bundles are cached
+- [Photo map](doc/geo.md) — how `/geo/clusters` and `/geo/files` group photos and page through them
 - [Platforms](doc/platforms.md) — macOS and Linux today; what FreeBSD and Windows still need
 
 ## Setup

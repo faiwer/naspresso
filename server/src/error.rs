@@ -1,5 +1,6 @@
 use axum::{
     Json,
+    extract::rejection::QueryRejection,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -9,7 +10,7 @@ use serde::Serialize;
 use thiserror::Error;
 
 use crate::{
-    auth::AuthError, cancel::Cancelled, crypto::CryptoError, oauth::OAuthError,
+    auth::AuthError, cancel::Cancelled, crypto::CryptoError, geo::GeoError, oauth::OAuthError,
     preview::PreviewCacheError, storage::StorageError, user::UserError, validation::FieldErrors,
 };
 
@@ -181,6 +182,18 @@ impl AppError {
 impl From<sqlx::Error> for AppError {
     fn from(err: sqlx::Error) -> Self {
         AppError::Internal(err.into())
+    }
+}
+
+impl From<QueryRejection> for AppError {
+    fn from(err: QueryRejection) -> Self {
+        AppError::bad_request(ClientErrorCode::BadRequest, err.body_text())
+    }
+}
+
+impl From<GeoError> for AppError {
+    fn from(err: GeoError) -> Self {
+        AppError::bad_request(ClientErrorCode::BadRequest, err.to_string())
     }
 }
 

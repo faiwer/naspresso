@@ -5,6 +5,7 @@ mod auth;
 mod cookie;
 mod crypto;
 mod detach;
+mod geo;
 mod health;
 mod media;
 mod oauth;
