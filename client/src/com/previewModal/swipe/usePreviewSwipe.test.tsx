@@ -162,6 +162,7 @@ const mount = async (initialPos = 1) => {
       hdr: "none",
       animated: false,
       geo: "none",
+      takenAt: null,
     },
   }));
   const isZoomedRef = { current: false };

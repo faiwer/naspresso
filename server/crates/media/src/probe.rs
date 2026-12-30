@@ -131,8 +131,8 @@ fn read_image<R: Read + Seek>(reader: &mut BufReader<R>, mime: &str) -> io::Resu
         "image/png" => png::probe::read(reader),
         "image/avif" | "image/heif" | "image/heic" => heif::probe::read(reader),
         "image/jxl" => jxl::probe::read(reader),
-        // GIF, WebP, BMP and TIFF: size, EXIF and animation; HDR isn't detected
-        _ => {
+        // Size, EXIF and animation; HDR isn't detected.
+        "image/gif" | "image/webp" | "image/bmp" | "image/tiff" => {
             let size = read_size(reader)?;
             reader.rewind()?;
             let (exif, animated) = match mime {
@@ -155,8 +155,10 @@ fn read_image<R: Read + Seek>(reader: &mut BufReader<R>, mime: &str) -> io::Resu
                 hdr: Hdr::None,
                 animated,
                 geo: exif.geo,
+                taken_at: exif.taken_at,
             })
         }
+        _ => Err(invalid_data("unsupported image type")),
     }
 }
 
@@ -173,7 +175,7 @@ mod tests {
     use super::*;
     use crate::{
         geo::Geo,
-        test_support::{PARIS, page_reader, paris},
+        test_support::{GpsTiff, PARIS, page_reader, paris, paris_taken_at},
     };
 
     #[test]
@@ -206,17 +208,18 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_tiff_position_after_the_size() {
+    fn reads_a_tiff_position_and_date_after_the_size() {
         let mut data = PARIS.build();
         // The size replaces the empty tail: a new first directory at the end.
         let ifd = u32::try_from(data.len()).unwrap();
         data[4..8].copy_from_slice(&ifd.to_be_bytes());
-        data.extend(4u16.to_be_bytes());
+        data.extend(5u16.to_be_bytes());
         for (tag, kind, value) in [
             (0x0100u16, 4u16, 40u32),
             (0x0101, 4, 30),
             (0x0112, 3, 6 << 16),
-            (0x8825, 4, 38),
+            (0x8769, 4, GpsTiff::EXIF_IFD),
+            (0x8825, 4, GpsTiff::GPS_IFD),
         ] {
             data.extend(tag.to_be_bytes());
             data.extend(kind.to_be_bytes());
@@ -231,5 +234,24 @@ mod tests {
             .unwrap();
         let image = probe.image.unwrap();
         assert_eq!((image.width, image.height, image.geo), (30, 40, paris()));
+        assert_eq!(image.taken_at, paris_taken_at());
+    }
+
+    #[test]
+    fn an_unsupported_type_with_a_readable_size_has_no_image() {
+        // A Canon RAW file is a TIFF with its own mark after the header.
+        let mut data = b"II*\0\x10\0\0\0CR\x02\0\0\0\0\0\x02\0".to_vec();
+        data.extend([0x00, 0x01, 4, 0, 1, 0, 0, 0, 40, 0, 0, 0]);
+        data.extend([0x01, 0x01, 4, 0, 1, 0, 0, 0, 30, 0, 0, 0]);
+        data.extend([0; 4]);
+        let (mut reader, _) = page_reader(data.clone());
+        assert_eq!(read_size(&mut reader).unwrap(), (40, 30));
+
+        let (mut reader, _) = page_reader(data);
+        let probe = probe_reader(Path::new("raw.tif"), &mut reader)
+            .unwrap()
+            .unwrap();
+        assert_eq!(probe.mime, "image/x-canon-cr2");
+        assert!(probe.image.is_none());
     }
 }

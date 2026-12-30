@@ -235,6 +235,7 @@ mod tests {
                 hdr: Hdr::None,
                 animated,
                 geo: Geo::None,
+                taken_at: None,
             }),
         }
     }

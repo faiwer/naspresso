@@ -101,6 +101,7 @@ const rootFile = (filePath: string): StorageFile => ({
     hdr: "none",
     animated: false,
     geo: "none",
+    takenAt: null,
   },
 });
 

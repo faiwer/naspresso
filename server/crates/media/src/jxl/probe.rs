@@ -1,6 +1,6 @@
 //! JPEG XL: size, orientation and transfer function from the image header,
 //! which comes before the image data along with the embedded ICC profile, if
-//! any; a gain map and the EXIF position from their boxes. A packed JPEG's gain
+//! any; a gain map and the EXIF position and date from their boxes. A packed JPEG's gain
 //! map is out of reach, so those report [`Hdr::Unknown`].
 
 use std::io::{self, BufRead, BufReader, Read, Seek};
@@ -12,6 +12,7 @@ use crate::{
     exif::{read_prefixed_exif, upright},
     geo::Geo,
     metadata::{Hdr, ImageMetadata},
+    taken_at::TakenAt,
 };
 
 /// Headers past this are taken for a broken file. ICC profiles are the bulk.
@@ -43,6 +44,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
         hdr,
         animated: header.metadata.animation.is_some(),
         geo: boxes.geo,
+        taken_at: boxes.taken_at,
     })
 }
 
@@ -82,14 +84,17 @@ struct Boxes {
     gain_map: bool,
     /// From `Exif`; unknown if it's compressed, in a `brob`.
     geo: Geo,
+    /// From `Exif`.
+    taken_at: Option<TakenAt>,
 }
 
-/// Reads box headers and the EXIF position, skipping the other bodies.
+/// Reads box headers, the EXIF position and date, skipping the other bodies.
 fn find_boxes<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Boxes> {
     let mut found = Boxes {
         packed_jpeg: false,
         gain_map: false,
         geo: Geo::None,
+        taken_at: None,
     };
     if read_array(reader)? != CONTAINER_SIGNATURE {
         return Ok(found);
@@ -118,7 +123,11 @@ fn find_boxes<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Boxes> {
             .checked_sub(header_len)
             .ok_or_else(|| invalid_data("JPEG XL box shorter than its header"))?;
         match &kind {
-            b"Exif" => found.geo = read_prefixed_exif(reader, body_len)?.geo,
+            b"Exif" => {
+                let exif = read_prefixed_exif(reader, body_len)?;
+                found.geo = exif.geo;
+                found.taken_at = exif.taken_at;
+            }
             // Starts with the type of the box it compresses.
             b"brob" if body_len >= 4 => {
                 if read_array(reader)? == *b"Exif" {
@@ -134,7 +143,7 @@ fn find_boxes<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<Boxes> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{PARIS, page_reader, paris};
+    use crate::test_support::{PARIS, page_reader, paris, paris_taken_at};
 
     fn jxl_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let len = u32::try_from(8 + body.len()).unwrap();
@@ -173,7 +182,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_exif_position() {
+    fn reads_the_exif_position_and_date() {
         let payload = [&0u32.to_be_bytes()[..], &PARIS.build()].concat();
         let exif = jxl_box(b"Exif", &payload);
         let (found, read) = boxes(container(&[
@@ -182,6 +191,7 @@ mod tests {
             jxl_box(b"jhgm", &vec![0; 100_000]),
         ]));
         assert_eq!(found.geo, paris());
+        assert_eq!(found.taken_at, paris_taken_at());
         assert!(found.gain_map);
         assert!(read < 20_000, "read {read} bytes");
 

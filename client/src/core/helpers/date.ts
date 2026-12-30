@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 export const formatDateTime = (timestamp: number): string =>
   dateTimeFormat.format(timestamp);
 
+/**
+ * {@link formatDateTime} for a date without a time zone, e.g.
+ * `2026-10-28T19:00:00`. The clock time is shown as is.
+ */
+export const formatLocalDateTime = (dateTime: string): string =>
+  // UTC on both sides, since the user's zone may skip this hour.
+  localDateTimeFormat.format(new Date(`${dateTime}Z`));
+
 /** Medium date in the user's locale, e.g. `Oct 28, 2026`. */
 export const formatDate = (timestamp: number): string =>
   dateFormat.format(timestamp);
@@ -32,4 +40,10 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
+});
+
+const localDateTimeFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
 });

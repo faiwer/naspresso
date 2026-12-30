@@ -1,7 +1,7 @@
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use serde::Serialize;
 
-use crate::geo::Geo;
+use crate::{geo::Geo, taken_at::TakenAt};
 
 /// What a listing knows about an image from its headers, without decoding it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -15,6 +15,8 @@ pub struct ImageMetadata {
     pub animated: bool,
     /// Where it was taken, from EXIF.
     pub geo: Geo,
+    /// When it was taken, from EXIF.
+    pub taken_at: Option<TakenAt>,
 }
 
 /// How an image carries high dynamic range, if at all.

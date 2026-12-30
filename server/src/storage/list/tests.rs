@@ -117,12 +117,14 @@ fn an_unlocked_npe_keeps_its_extension_mime_and_seals_a_record() {
         names: [4; 32],
         contents: [5; 32],
     };
-    write_npe(&tmp.0, &key, "hello.txt", b"hello");
+    let disk = write_npe(&tmp.0, &key, "hello.txt", b"hello");
+    // A record stored in the second of the save would be stale.
+    rewind(&tmp.0.join(disk));
     let page = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();
     assert_eq!(file(&page, "hello.txt").mime, "text/plain");
     assert_eq!(page.pending.len(), 1);
     assert_eq!(page.pending[0].bytes.len(), 55);
-    assert_eq!(page.pending[0].bytes[0], 3);
+    assert_eq!(page.pending[0].bytes[0], 4);
     crate::storage::write_records(page.pending);
 
     let again = list_dir_blocking(&tmp.0, "/", None, 10, Some(&key), &|_, _| false).unwrap();

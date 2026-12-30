@@ -104,7 +104,7 @@ pub async fn ls(
 #[cfg(test)]
 mod tests {
     use axum::{body::to_bytes, response::IntoResponse};
-    use media::{Geo, GeoPoint};
+    use media::{Geo, GeoPoint, TakenAt};
 
     use super::*;
 
@@ -121,5 +121,13 @@ mod tests {
             point.longitude(),
         );
         assert_eq!(json, expected);
+    }
+
+    #[tokio::test]
+    async fn a_capture_date_has_no_time_zone() {
+        let taken_at = TakenAt::from_exif(b"2024:05:01 12:30:00");
+        let body = Json([taken_at, None]).into_response().into_body();
+        let json = to_bytes(body, 1024).await.unwrap();
+        assert_eq!(json, r#"["2024-05-01T12:30:00",null]"#);
     }
 }

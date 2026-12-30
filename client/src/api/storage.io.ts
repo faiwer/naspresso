@@ -54,6 +54,11 @@ export const ImageMetadataIo = z.object({
   /** Has frames to play; previews show the first. */
   animated: z.boolean(),
   geo: GeoIo,
+  /**
+   * From EXIF, in the camera's local time, e.g. `2024-05-01T12:30:00`. Its time
+   * zone isn't known.
+   */
+  takenAt: z.iso.datetime({ local: true }).nullable(),
 });
 
 export const StorageFileIo = StorageEntryBaseIo.extend({

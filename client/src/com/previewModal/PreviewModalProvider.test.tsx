@@ -379,6 +379,7 @@ const file: StorageFile = {
     hdr: "none",
     animated: false,
     geo: "none",
+    takenAt: null,
   },
 };
 

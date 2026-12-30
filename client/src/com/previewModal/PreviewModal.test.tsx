@@ -795,6 +795,7 @@ describe("PreviewModal actions", () => {
                 hdr: "gain_map",
                 animated: false,
                 geo: "none",
+                takenAt: null,
               },
             }
           : file,
@@ -929,6 +930,37 @@ describe("PreviewModal actions", () => {
     }
   });
 
+  it("shows when a photo was taken only if the date is known", async () => {
+    const modal = await mount(false, false, {
+      names: ["dated.jpg", "undated.jpg"],
+      initialPos: 0,
+    });
+    await modal.updateSession(({ files }) => ({
+      files: files.map((file) => ({
+        ...file,
+        image: {
+          ...nullthrows(file.image),
+          takenAt: file.name === "dated.jpg" ? "2024-05-01T12:34:00" : null,
+        },
+      })),
+    }));
+    const panel = () =>
+      nullthrows(
+        modal.dialog.querySelector('section[aria-label="Image information"]'),
+      );
+    await act(() => modal.actions().click());
+    await act(() => modal.menuItem("Information panel").click());
+
+    // The camera's clock time is shown, not converted to the user's zone.
+    expect(panel().textContent).toContain("Taken");
+    expect(panel().textContent).toContain("12:34");
+
+    // Without a date the row is gone.
+    await modal.navigate("ArrowRight");
+    expect(modal.picture()).toBe("undated.jpg");
+    expect(panel().textContent).not.toContain("Taken");
+  });
+
   it("explains a fake HDR image inside the dialog", async () => {
     const modal = await mount(false, false, {
       names: ["a.jpg"],
@@ -943,6 +975,7 @@ describe("PreviewModal actions", () => {
           hdr: "fake",
           animated: false,
           geo: "none",
+          takenAt: null,
         },
       })),
     }));
@@ -1125,6 +1158,7 @@ const mount = async (
       hdr: "none",
       animated: false,
       geo: "none",
+      takenAt: null,
     },
   });
 

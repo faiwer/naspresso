@@ -2,6 +2,7 @@ import { CloseOutlined, QuestionCircleOutlined } from "@ant-design/icons";
 import { Tooltip } from "antd";
 
 import type { GeoPoint, Hdr, StorageFile } from "../../../api/storage.io";
+import { formatLocalDateTime } from "../../../core/helpers/date";
 import { formatFileSize } from "../../../core/helpers/fileSize";
 import { formatCountry, getGoogleMapsUrl } from "../../../core/helpers/geo";
 import { nullthrows } from "../../../core/helpers/nullthrows";
@@ -54,6 +55,12 @@ export const PreviewInformation = ({
         <dd>{extension ? `${mime} · ${extension}` : mime}</dd>
         <dt>File size</dt>
         <dd>{formatFileSize(size)}</dd>
+        {image.takenAt != null && (
+          <>
+            <dt>Taken</dt>
+            <dd>{formatLocalDateTime(image.takenAt)}</dd>
+          </>
+        )}
         {typeof image.geo === "object" && (
           <>
             <dt>Location</dt>

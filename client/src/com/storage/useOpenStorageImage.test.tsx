@@ -275,5 +275,6 @@ const image = (name: string): StorageFile => ({
     hdr: "none",
     animated: false,
     geo: "none",
+    takenAt: null,
   },
 });

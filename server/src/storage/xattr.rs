@@ -7,14 +7,40 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use media::{Geo, Hdr, ImageMetadata};
+use media::{Geo, Hdr, ImageMetadata, TakenAt};
 
 const NAME: &[u8] = b"user.naspresso.file\0";
-const VERSION: u8 = 3;
+const VERSION: u8 = 4;
+
 const HAS_IMAGE: u8 = 1;
-/// Sealed `.npe` record, after the clear version byte. Fits an image with the
-/// longest mime; together they stay below the 56 bytes ext4 keeps in the inode.
+const ANIMATED: u8 = 1 << 1;
+const HDR_SHIFT: u8 = 2;
+const HDR_MASK: u8 = 0b111 << HDR_SHIFT;
+/// Bits that are zero for now.
+const RESERVED: u8 = !(HAS_IMAGE | ANIMATED | HDR_MASK);
+
+/// The types that can have image data, by format code. The codes are
+/// persisted, so never renumber them.
+const FORMATS: [(u8, &str); 10] = [
+    (0, "image/jpeg"),
+    (1, "image/png"),
+    (2, "image/avif"),
+    (3, "image/heif"),
+    (4, "image/heic"),
+    (5, "image/jxl"),
+    (6, "image/gif"),
+    (7, "image/webp"),
+    (8, "image/bmp"),
+    (9, "image/tiff"),
+];
+
+/// Sealed `.npe` record, after the clear version byte: [`NPE_CHECK`], the body
+/// and random padding. The length is the same for every file, to hide whether
+/// it's an image, and stays below the 56 bytes ext4 keeps in the inode.
 const NPE_BODY: usize = 54;
+/// Opens the sealed record. The cipher isn't authenticated, so a wrong name or
+/// key gives random bytes, and those don't match.
+const NPE_CHECK: [u8; 4] = [0; 4];
 const NPE_MIME_CAP: usize = 24;
 const OCTET_STREAM: &str = "application/octet-stream";
 
@@ -36,32 +62,15 @@ pub(crate) fn load(path: &Path, modified: SystemTime) -> Option<Cached> {
     decode(&read_attr(path)?, modified)
 }
 
-/// Bytes captured at `stored_at`. `None` when `mime` is empty or longer than 255 bytes.
+/// Bytes captured at `stored_at`. `None` when `mime` is empty or longer than 255
+/// bytes, or when it has no format code and `image` is set.
 pub(crate) fn encode(
     mime: &str,
     image: Option<ImageMetadata>,
     stored_at: SystemTime,
 ) -> Option<Vec<u8>> {
-    if mime.is_empty() {
-        return None;
-    }
-    let (secs, nanos) = parts(stored_at)?;
-    let mime_bytes = mime.as_bytes();
-    let mime_len = u8::try_from(mime_bytes.len()).ok()?;
-    let mut bytes = Vec::with_capacity(30 + mime_bytes.len());
-    bytes.push(VERSION);
-    bytes.push(u8::from(image.is_some()));
-    bytes.extend_from_slice(&secs.to_le_bytes());
-    bytes.extend_from_slice(&nanos.to_le_bytes());
-    bytes.push(mime_len);
-    bytes.extend_from_slice(mime_bytes);
-    if let Some(image) = image {
-        bytes.extend_from_slice(&image.width.to_le_bytes());
-        bytes.extend_from_slice(&image.height.to_le_bytes());
-        bytes.push(u8::from(image.hdr));
-        bytes.push(u8::from(image.animated));
-        bytes.extend_from_slice(&image.geo.to_bytes());
-    }
+    let mut bytes = vec![VERSION];
+    encode_body(&mut bytes, mime, image, stored_at)?;
     Some(bytes)
 }
 
@@ -137,7 +146,13 @@ fn seal_record(
     key: &[u8; 32],
     decrypted_file_name: &str,
 ) -> Option<Vec<u8>> {
-    let plain = encode_body(mime, image, stored_at)?;
+    let mut plain = NPE_CHECK.to_vec();
+    encode_body(&mut plain, cap_mime(mime), image, stored_at)?;
+
+    let padding_at = plain.len();
+    plain.resize(NPE_BODY, 0);
+    getrandom::fill(&mut plain[padding_at..]).ok()?;
+
     let cipher = ::crypto::seal_xattr(key, decrypted_file_name.as_bytes(), &plain);
     let mut bytes = Vec::with_capacity(1 + NPE_BODY);
     bytes.push(VERSION);
@@ -155,147 +170,89 @@ fn open_sealed(
         return None;
     }
     let plain = ::crypto::open_xattr(key, decrypted_file_name.as_bytes(), &bytes[1..]);
-    decode_body(&plain, modified)
+    let mut rest = plain.strip_prefix(&NPE_CHECK)?;
+    // What's left after the body is padding.
+    decode_body(&mut rest, modified)
 }
 
+/// Appends the flags, the time, and either the image data or the mime string.
 fn encode_body(
+    bytes: &mut Vec<u8>,
     mime: &str,
     image: Option<ImageMetadata>,
     stored_at: SystemTime,
-) -> Option<[u8; NPE_BODY]> {
-    let mime = cap_mime(mime);
-    if mime.is_empty() {
-        return None;
-    }
+) -> Option<()> {
+    // Rounded down: rounding up could hide an edit made in the same second.
+    let stored_at = stored_at.duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let stored_at = u32::try_from(stored_at).ok()?.to_le_bytes();
 
-    let (secs, nanos) = parts(stored_at)?;
+    let Some(image) = image else {
+        let mime_len = u8::try_from(mime.len()).ok().filter(|len| *len > 0)?;
+        bytes.push(0);
+        bytes.extend(stored_at);
+        bytes.push(mime_len);
+        bytes.extend(mime.as_bytes());
+        return Some(());
+    };
 
-    let mime_bytes = mime.as_bytes();
-    let mime_len = u8::try_from(mime_bytes.len()).ok()?;
-
-    let mut body = [0u8; NPE_BODY];
-    let mut at = 0;
-
-    body[at] = u8::from(image.is_some());
-    at += 1;
-
-    body[at..at + 8].copy_from_slice(&secs.to_le_bytes());
-    at += 8;
-    body[at..at + 4].copy_from_slice(&nanos.to_le_bytes());
-    at += 4;
-
-    body[at] = mime_len;
-    at += 1;
-    body[at..at + mime_bytes.len()].copy_from_slice(mime_bytes);
-    at += mime_bytes.len();
-
-    if let Some(image) = image {
-        body[at..at + 4].copy_from_slice(&image.width.to_le_bytes());
-        at += 4;
-        body[at..at + 4].copy_from_slice(&image.height.to_le_bytes());
-        at += 4;
-        body[at] = u8::from(image.hdr);
-        at += 1;
-        body[at] = u8::from(image.animated);
-        at += 1;
-        body[at..at + Geo::PACKED_LEN].copy_from_slice(&image.geo.to_bytes());
-        at += Geo::PACKED_LEN;
-    }
-
-    if at < NPE_BODY {
-        getrandom::fill(&mut body[at..]).ok()?;
-    }
-
-    Some(body)
+    let (format, _) = FORMATS.iter().find(|(_, known)| *known == mime)?;
+    let animated = if image.animated { ANIMATED } else { 0 };
+    bytes.push(HAS_IMAGE | animated | (u8::from(image.hdr) << HDR_SHIFT));
+    bytes.extend(stored_at);
+    bytes.push(*format);
+    bytes.extend(image.width.to_le_bytes());
+    bytes.extend(image.height.to_le_bytes());
+    bytes.extend(image.geo.to_bytes());
+    bytes.extend(image.taken_at.map_or(0, TakenAt::seconds).to_le_bytes());
+    Some(())
 }
 
-/// Like [`decode`], and the bytes after the logical record are padding.
-fn decode_body(bytes: &[u8], modified: SystemTime) -> Option<Cached> {
-    let mut rest = bytes;
-    let flags = take_u8(&mut rest)?;
-    if flags & !HAS_IMAGE != 0 {
+/// Inverts [`encode_body`], leaving in `rest` what follows the body.
+fn decode_body(rest: &mut &[u8], modified: SystemTime) -> Option<Cached> {
+    let flags = take_u8(rest)?;
+    if flags & RESERVED != 0 {
         return None;
     }
-
-    let stored_at = time_from_parts(take_u64(&mut rest)?, take_u32(&mut rest)?)?;
+    // `modified` keeps its full precision, for the reason in `encode_body`.
+    let stored_at = UNIX_EPOCH + Duration::from_secs(take_u32(rest)?.into());
     if stored_at < modified {
         return None;
     }
 
-    let mime_len = usize::from(take_u8(&mut rest)?);
-    if mime_len == 0 || mime_len > NPE_MIME_CAP {
-        return None;
+    if flags & HAS_IMAGE == 0 {
+        if flags != 0 {
+            return None;
+        }
+        let mime_len = usize::from(take_u8(rest)?);
+        let mime = std::str::from_utf8(take(rest, mime_len)?).ok()?;
+        return (!mime.is_empty()).then(|| Cached {
+            mime: mime.to_owned(),
+            image: None,
+        });
     }
-    let mime = std::str::from_utf8(take(&mut rest, mime_len)?).ok()?;
-    let mime = mime.to_owned();
 
-    let image = if flags & HAS_IMAGE == 0 {
-        None
-    } else {
-        Some(ImageMetadata {
-            width: take_u32(&mut rest)?,
-            height: take_u32(&mut rest)?,
-            hdr: Hdr::try_from(take_u8(&mut rest)?).ok()?,
-            animated: match take_u8(&mut rest)? {
-                0 => false,
-                1 => true,
-                _ => return None,
-            },
-            geo: Geo::from_bytes(take(&mut rest, Geo::PACKED_LEN)?.try_into().ok()?),
-        })
-    };
-
-    Some(Cached { mime, image })
+    let format = take_u8(rest)?;
+    let (_, mime) = FORMATS.iter().find(|(code, _)| *code == format)?;
+    Some(Cached {
+        mime: (*mime).to_owned(),
+        image: Some(ImageMetadata {
+            width: take_u32(rest)?,
+            height: take_u32(rest)?,
+            hdr: Hdr::try_from((flags & HDR_MASK) >> HDR_SHIFT).ok()?,
+            animated: flags & ANIMATED != 0,
+            geo: Geo::from_bytes(take(rest, Geo::PACKED_LEN)?.try_into().ok()?),
+            taken_at: TakenAt::from_seconds(take_u32(rest)?),
+        }),
+    })
 }
 
 fn decode(bytes: &[u8], modified: SystemTime) -> Option<Cached> {
     let mut rest = bytes;
-    let version = take_u8(&mut rest)?;
-    if version != VERSION {
+    if take_u8(&mut rest)? != VERSION {
         return None;
     }
-    let flags = take_u8(&mut rest)?;
-    if flags & !HAS_IMAGE != 0 {
-        return None; // Invalid flags
-    }
-    let stored_at = time_from_parts(take_u64(&mut rest)?, take_u32(&mut rest)?)?;
-    if stored_at < modified {
-        return None;
-    }
-    let mime_len = usize::from(take_u8(&mut rest)?);
-    let mime = std::str::from_utf8(take(&mut rest, mime_len)?).ok()?;
-    if mime.is_empty() {
-        return None;
-    }
-    let mime = mime.to_owned();
-    let image = if flags & HAS_IMAGE == 0 {
-        None
-    } else {
-        Some(ImageMetadata {
-            width: take_u32(&mut rest)?,
-            height: take_u32(&mut rest)?,
-            hdr: Hdr::try_from(take_u8(&mut rest)?).ok()?,
-            animated: match take_u8(&mut rest)? {
-                0 => false,
-                1 => true,
-                _ => return None,
-            },
-            geo: Geo::from_bytes(take(&mut rest, Geo::PACKED_LEN)?.try_into().ok()?),
-        })
-    };
-    rest.is_empty().then_some(Cached { mime, image })
-}
-
-fn parts(time: SystemTime) -> Option<(u64, u32)> {
-    let since = time.duration_since(UNIX_EPOCH).ok()?;
-    Some((since.as_secs(), since.subsec_nanos()))
-}
-
-fn time_from_parts(secs: u64, nanos: u32) -> Option<SystemTime> {
-    if nanos >= 1_000_000_000 {
-        return None;
-    }
-    UNIX_EPOCH.checked_add(Duration::new(secs, nanos))
+    let cached = decode_body(&mut rest, modified)?;
+    rest.is_empty().then_some(cached)
 }
 
 fn take<'a>(rest: &mut &'a [u8], n: usize) -> Option<&'a [u8]> {
@@ -312,10 +269,6 @@ fn take_u8(rest: &mut &[u8]) -> Option<u8> {
 
 fn take_u32(rest: &mut &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes(take(rest, 4)?.try_into().ok()?))
-}
-
-fn take_u64(rest: &mut &[u8]) -> Option<u64> {
-    Some(u64::from_le_bytes(take(rest, 8)?.try_into().ok()?))
 }
 
 fn c_path(path: &Path) -> Option<CString> {
@@ -437,150 +390,192 @@ mod tests {
 
     use super::*;
 
+    const NAMES: [u8; 32] = [0x11; 32];
+
     fn at(secs: u64) -> SystemTime {
         UNIX_EPOCH + Duration::from_secs(secs)
     }
 
-    #[test]
-    fn round_trips_an_image_and_a_text_sniff() {
-        let image = ImageMetadata {
-            width: 4,
-            height: 5,
-            hdr: Hdr::GainMap,
-            animated: true,
-            geo: Geo::At(GeoPoint::from_degrees(48.8584, 2.2945).unwrap()),
-        };
-        let stored = at(50);
-        let bytes = encode("image/jpeg", Some(image), stored).unwrap();
-        assert_eq!(
-            decode(&bytes, at(50)),
-            Some(Cached {
-                mime: "image/jpeg".to_owned(),
-                image: Some(image),
-            })
-        );
-        assert_eq!(decode(&bytes, at(51)), None);
-
-        let text = encode("text/plain", None, stored).unwrap();
-        assert_eq!(
-            decode(&text, at(10)),
-            Some(Cached {
-                mime: "text/plain".to_owned(),
-                image: None,
-            })
-        );
-    }
-
-    #[test]
-    fn round_trips_a_missing_and_an_unknown_position() {
-        let names = [0x11; 32];
-        for geo in [Geo::None, Geo::Unknown] {
-            let image = ImageMetadata {
-                width: 4,
-                height: 5,
-                hdr: Hdr::None,
-                animated: false,
-                geo,
-            };
-            let bytes = encode("image/jpeg", Some(image), at(50)).unwrap();
-            assert_eq!(decode(&bytes, at(50)).unwrap().image, Some(image));
-            let sealed = seal_record("image/jpeg", Some(image), at(50), &names, "a.jpg").unwrap();
-            let opened = open_sealed(&sealed, at(50), &names, "a.jpg").unwrap();
-            assert_eq!(opened.image, Some(image));
-        }
-    }
-
-    #[test]
-    fn an_image_with_the_longest_mime_fits_the_sealed_record() {
-        let names = [0x11; 32];
-        let mime = "m".repeat(NPE_MIME_CAP);
-        let image = ImageMetadata {
+    fn full_image() -> ImageMetadata {
+        ImageMetadata {
             width: u32::MAX,
-            height: u32::MAX,
+            height: 5,
             hdr: Hdr::Fake,
             animated: true,
-            geo: Geo::At(GeoPoint::from_degrees(90., 180.).unwrap()),
-        };
-        let bytes = seal_record(&mime, Some(image), at(50), &names, "a.jpg").unwrap();
-        assert!(bytes.len() < 56);
+            geo: Geo::At(GeoPoint::from_degrees(48.8584, 2.2945).unwrap()),
+            taken_at: Some(TakenAt::from_exif(b"2024:05:01 12:30:00").unwrap()),
+        }
+    }
+
+    fn cached(mime: &str, image: Option<ImageMetadata>) -> Option<Cached> {
+        Some(Cached {
+            mime: mime.to_owned(),
+            image,
+        })
+    }
+
+    fn assert_round_trip(mime: &str, image: Option<ImageMetadata>) {
+        let bytes = encode(mime, image, at(50)).unwrap();
+        assert_eq!(decode(&bytes, at(50)), cached(mime, image));
+        let sealed = seal_record(mime, image, at(50), &NAMES, "a").unwrap();
         assert_eq!(
-            open_sealed(&bytes, at(50), &names, "a.jpg"),
-            Some(Cached {
-                mime,
-                image: Some(image),
-            })
+            open_sealed(&sealed, at(50), &NAMES, "a"),
+            cached(mime, image)
         );
     }
 
     #[test]
-    fn a_wrong_version_or_mime_is_a_miss() {
-        let stored = at(50);
-        let mut bytes = encode("image/png", None, stored).unwrap();
-        for version in [2, VERSION.wrapping_add(1)] {
-            bytes[0] = version;
-            assert_eq!(decode(&bytes, at(1)), None);
+    fn round_trips_every_format_and_a_string() {
+        for (_, mime) in FORMATS {
+            assert_round_trip(mime, Some(full_image()));
+            // An image whose headers couldn't be read.
+            assert_round_trip(mime, None);
+        }
+        assert_round_trip("text/plain", None);
+    }
+
+    #[test]
+    fn round_trips_every_hdr_kind_with_and_without_animation() {
+        for hdr in [
+            Hdr::None,
+            Hdr::Unknown,
+            Hdr::GainMap,
+            Hdr::Pq,
+            Hdr::Hlg,
+            Hdr::Fake,
+        ] {
+            for animated in [false, true] {
+                let image = ImageMetadata {
+                    hdr,
+                    animated,
+                    ..full_image()
+                };
+                assert_round_trip("image/avif", Some(image));
+            }
+        }
+    }
+
+    #[test]
+    fn round_trips_a_missing_position_and_date() {
+        for geo in [Geo::None, Geo::Unknown] {
+            let image = ImageMetadata {
+                geo,
+                taken_at: None,
+                ..full_image()
+            };
+            assert_round_trip("image/jpeg", Some(image));
+        }
+    }
+
+    #[test]
+    fn an_image_takes_the_version_and_24_bytes() {
+        let bytes = encode("image/jpeg", Some(full_image()), at(50)).unwrap();
+        assert_eq!(bytes.len(), 1 + 24);
+    }
+
+    #[test]
+    fn a_record_is_fresh_only_from_the_second_after_the_save() {
+        let saved = at(50) + Duration::from_millis(300);
+        let same_second = encode("text/plain", None, at(50) + Duration::from_millis(900)).unwrap();
+        assert_eq!(decode(&same_second, saved), None);
+        let next_second = encode("text/plain", None, at(51)).unwrap();
+        assert_eq!(decode(&next_second, saved), cached("text/plain", None));
+    }
+
+    #[test]
+    fn an_image_without_a_format_code_is_not_stored() {
+        assert_eq!(encode("image/x-new", Some(full_image()), at(50)), None);
+        assert_eq!(encode("", None, at(50)), None);
+    }
+
+    #[test]
+    fn a_wrong_version_length_or_mime_is_a_miss() {
+        let bytes = encode("text/plain", None, at(50)).unwrap();
+        for version in [3, VERSION + 1] {
+            let mut other = bytes.clone();
+            other[0] = version;
+            assert_eq!(decode(&other, at(1)), None);
         }
 
-        let mut unknown = encode("text/plain", None, stored).unwrap();
-        let start = unknown.len() - "text/plain".len();
-        unknown[start] = 0xff;
-        assert_eq!(decode(&unknown, at(1)), None);
+        let mut long = bytes.clone();
+        long.push(0);
+        assert_eq!(decode(&long, at(1)), None);
+        assert_eq!(decode(&bytes[..bytes.len() - 1], at(1)), None);
+
+        let mut not_utf8 = bytes;
+        *not_utf8.last_mut().unwrap() = 0xff;
+        assert_eq!(decode(&not_utf8, at(1)), None);
     }
 
     #[test]
-    fn a_sealed_image_and_a_sealed_mime_have_one_length() {
-        let names = [0x11; 32];
-        let stored = at(50);
-        let image = ImageMetadata {
-            width: 4,
-            height: 5,
-            hdr: Hdr::GainMap,
-            animated: true,
-            geo: Geo::At(GeoPoint::from_degrees(48.8584, 2.2945).unwrap()),
+    fn unknown_flags_hdr_kinds_and_formats_are_misses() {
+        const FLAGS: usize = 1;
+        const FORMAT: usize = 6;
+        let image = encode("image/jpeg", Some(full_image()), at(50)).unwrap();
+        let text = encode("text/plain", None, at(50)).unwrap();
+        let with = |bytes: &[u8], index: usize, value: u8| {
+            let mut bytes = bytes.to_vec();
+            bytes[index] = value;
+            decode(&bytes, at(1))
         };
-        let picture = seal_record("image/jpeg", Some(image), stored, &names, "a.jpg").unwrap();
-        let text = seal_record("text/plain", None, stored, &names, "a.jpg").unwrap();
-        let again = seal_record("text/plain", None, stored, &names, "a.jpg").unwrap();
-        assert_eq!(picture.len(), 1 + NPE_BODY);
-        assert_eq!(text.len(), picture.len());
-        assert_eq!(picture[0], VERSION);
-        assert_ne!(picture, text);
-        assert_ne!(text, again);
-        assert_eq!(
-            open_sealed(&picture, at(50), &names, "a.jpg"),
-            Some(Cached {
-                mime: "image/jpeg".to_owned(),
-                image: Some(image),
-            })
-        );
-        assert_eq!(
-            open_sealed(&text, at(10), &names, "a.jpg"),
-            Some(Cached {
-                mime: "text/plain".to_owned(),
-                image: None,
-            })
-        );
-        assert_eq!(open_sealed(&picture, at(51), &names, "a.jpg"), None);
-        assert_ne!(
-            open_sealed(&picture, at(50), &names, "b.jpg"),
-            Some(Cached {
-                mime: "image/jpeg".to_owned(),
-                image: Some(image),
-            })
-        );
+
+        for reserved in [1 << 5, 1 << 6, 1 << 7] {
+            assert_eq!(with(&image, FLAGS, HAS_IMAGE | reserved), None);
+            assert_eq!(with(&text, FLAGS, reserved), None);
+        }
+        for hdr in [6, 7] {
+            assert_eq!(with(&image, FLAGS, HAS_IMAGE | (hdr << HDR_SHIFT)), None);
+        }
+        assert_eq!(with(&image, FORMAT, 10), None);
+        // These describe an image, and there is none.
+        for flags in [ANIMATED, 1 << HDR_SHIFT] {
+            assert_eq!(with(&text, FLAGS, flags), None);
+        }
+    }
+
+    #[test]
+    fn sealed_records_have_one_length_that_fits_the_inode() {
+        let seal = |mime: &str, image| seal_record(mime, image, at(50), &NAMES, "a.jpg").unwrap();
+        let picture = seal("image/jpeg", Some(full_image()));
+        let text = seal("text/plain", None);
+        let longest = seal(&"m".repeat(NPE_MIME_CAP), None);
+        for record in [&picture, &text, &longest] {
+            assert_eq!(record.len(), 1 + NPE_BODY);
+            assert!(record.len() < 56);
+            assert_eq!(record[0], VERSION);
+        }
+        assert_ne!(text, seal("text/plain", None));
+        assert_eq!(open_sealed(&picture, at(51), &NAMES, "a.jpg"), None);
+    }
+
+    #[test]
+    fn a_sealed_record_opens_only_with_its_name_and_key() {
+        let image = Some(full_image());
+        let sealed = seal_record("image/jpeg", image, at(50), &NAMES, "a.jpg").unwrap();
+        assert_eq!(open_sealed(&sealed, at(1), &NAMES, "b.jpg"), None);
+        assert_eq!(open_sealed(&sealed, at(1), &[0x22; 32], "a.jpg"), None);
+    }
+
+    #[test]
+    fn a_sealed_record_needs_every_check_byte() {
+        for broken in 0..NPE_CHECK.len() {
+            let mut plain = NPE_CHECK.to_vec();
+            encode_body(&mut plain, "image/jpeg", Some(full_image()), at(50)).unwrap();
+            plain.resize(NPE_BODY, 0);
+            plain[broken] = 1;
+            let mut sealed = vec![VERSION];
+            sealed.extend(::crypto::seal_xattr(&NAMES, b"a.jpg", &plain));
+            assert_eq!(open_sealed(&sealed, at(1), &NAMES, "a.jpg"), None);
+        }
     }
 
     #[test]
     fn a_mime_past_the_cap_is_stored_as_octet_stream() {
-        let names = [0x11; 32];
         let long = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-        let bytes = seal_record(long, None, at(50), &names, "deck.pptx").unwrap();
+        let bytes = seal_record(long, None, at(50), &NAMES, "deck.pptx").unwrap();
         assert_eq!(
-            open_sealed(&bytes, at(1), &names, "deck.pptx"),
-            Some(Cached {
-                mime: OCTET_STREAM.to_owned(),
-                image: None,
-            })
+            open_sealed(&bytes, at(1), &NAMES, "deck.pptx"),
+            cached(OCTET_STREAM, None)
         );
     }
 }

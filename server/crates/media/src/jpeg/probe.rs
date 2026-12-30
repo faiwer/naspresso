@@ -1,5 +1,5 @@
-//! JPEG: size from the frame header; orientation, position and gain-map HDR
-//! from the segments before it. Segment bodies are skipped, except EXIF's
+//! JPEG: size from the frame header; orientation, position, date and
+//! gain-map HDR from the segments before it. Segment bodies are skipped, except EXIF's
 //! directories and XMP, which is read until a match.
 
 use std::io::{self, BufReader, Read, Seek};
@@ -53,6 +53,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
                     hdr: hdr(gain_map, present),
                     animated: false,
                     geo: exif.geo,
+                    taken_at: exif.taken_at,
                 });
             }
             APP1 => match read_id(reader, body, &[XMP_ID, EXIF_ID])? {
@@ -126,7 +127,7 @@ fn read_id<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{PARIS, page_reader, paris, tiff};
+    use crate::test_support::{PARIS, page_reader, paris, paris_taken_at, tiff};
 
     fn segment(marker: u8, body: &[u8]) -> Vec<u8> {
         let len = u16::try_from(body.len() + 2).unwrap();
@@ -202,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_exif_position() {
+    fn reads_the_exif_position_and_date() {
         let mut body = [EXIF_ID, &PARIS.build()].concat();
         body.resize(60_000, 0x55);
         let data = jpeg(&[segment(APP1, &body), frame_header(4032, 3024)]);
@@ -210,6 +211,7 @@ mod tests {
 
         let meta = read(&mut reader).unwrap();
         assert_eq!((meta.width, meta.height, meta.geo), (3024, 4032, paris()));
+        assert_eq!(meta.taken_at, paris_taken_at());
         assert!(
             read_bytes.get() <= 2 * 4096,
             "read {} bytes",

@@ -1,5 +1,5 @@
-//! PNG: size from IHDR, PQ or HLG from cICP, orientation and position from
-//! eXIf, animation from acTL. An eXIf after the image data isn't looked for:
+//! PNG: size from IHDR, PQ or HLG from cICP, orientation, position and date
+//! from eXIf, animation from acTL. An eXIf after the image data isn't looked for:
 //! getting there takes a read per IDAT chunk.
 
 use std::io::{self, BufReader, Read, Seek};
@@ -64,6 +64,7 @@ pub fn read<R: Read + Seek>(reader: &mut BufReader<R>) -> io::Result<ImageMetada
         hdr,
         animated,
         geo: exif.geo,
+        taken_at: exif.taken_at,
     })
 }
 
@@ -74,7 +75,7 @@ fn chunk_header(reader: &mut impl Read) -> io::Result<(u64, [u8; 4])> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{PARIS, page_reader, paris, tiff};
+    use crate::test_support::{PARIS, page_reader, paris, paris_taken_at, tiff};
 
     fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let len = u32::try_from(body.len()).unwrap();
@@ -127,12 +128,13 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_exif_position() {
+    fn reads_the_exif_position_and_date() {
         let exif = chunk(b"eXIf", &PARIS.build());
         let pq = chunk(b"cICP", &[9, 16, 0, 1]);
         let (mut reader, _) = page_reader(png(800, 600, &[exif, pq]));
         let meta = read(&mut reader).unwrap();
         assert_eq!((meta.width, meta.hdr, meta.geo), (600, Hdr::Pq, paris()));
+        assert_eq!(meta.taken_at, paris_taken_at());
     }
 
     #[test]

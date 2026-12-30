@@ -1,5 +1,5 @@
-//! WebP: animation from the `VP8X` chunk's flags, orientation and position from
-//! the EXIF chunk. Only extended files, which open with `VP8X`, have either, and
+//! WebP: animation from the `VP8X` chunk's flags, orientation, position and
+//! date from the EXIF chunk. Only extended files, which open with `VP8X`, have either, and
 //! EXIF usually follows the image data. Chunk bodies are skipped.
 
 use std::io::{self, BufReader, Read, Seek};
@@ -69,7 +69,7 @@ fn padded(len: u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{PARIS, page_reader, paris, tiff};
+    use crate::test_support::{PARIS, page_reader, paris, paris_taken_at, tiff};
 
     fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let len = u32::try_from(body.len()).unwrap();
@@ -112,6 +112,7 @@ mod tests {
                 exif: Exif {
                     orientation: 6,
                     geo: paris(),
+                    taken_at: paris_taken_at(),
                 },
                 animated: true
             }

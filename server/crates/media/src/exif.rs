@@ -1,7 +1,7 @@
-//! Orientation and GPS position as EXIF and TIFF store them. EXIF is a TIFF
-//! structure: its first directory has the orientation, and points to the
-//! directory with the position. Orientation 1 is upright, 5 to 8 turn the
-//! image a quarter.
+//! Orientation, GPS position and capture date as EXIF and TIFF store them. EXIF
+//! is a TIFF structure: its first directory has the orientation, and points to
+//! the directories with the position and the date. Orientation 1 is upright, 5
+//! to 8 turn the image a quarter.
 //!
 //! A directory (IFD) is a 2-byte entry count, then 12-byte entries of a tag, a
 //! type, a value count and the value or its offset.
@@ -11,14 +11,20 @@ use std::io::{self, BufReader, Read, Seek};
 use crate::{
     bytes::skip,
     geo::{Geo, GeoPoint},
+    taken_at::TakenAt,
 };
 
 const ORIENTATION_TAG: u16 = 0x0112;
+const EXIF_IFD_TAG: u16 = 0x8769;
 const GPS_IFD_TAG: u16 = 0x8825;
+/// `DateTimeOriginal`. `DateTime`, in the first directory, is the last edit.
+const TAKEN_AT_TAG: u16 = 0x9003;
 const LATITUDE_REF_TAG: u16 = 1;
 const LATITUDE_TAG: u16 = 2;
 const LONGITUDE_REF_TAG: u16 = 3;
 const LONGITUDE_TAG: u16 = 4;
+/// The type of a NUL-terminated string.
+const ASCII: u16 = 2;
 /// The type of a fraction: a 4-byte numerator, then a 4-byte denominator.
 const RATIONAL: u16 = 5;
 const HEADER_LEN: u64 = 8;
@@ -28,6 +34,7 @@ const ENTRY_LEN: u64 = 12;
 pub struct Exif {
     pub orientation: u32,
     pub geo: Geo,
+    pub taken_at: Option<TakenAt>,
 }
 
 impl Exif {
@@ -35,6 +42,7 @@ impl Exif {
     pub const NONE: Self = Self {
         orientation: 1,
         geo: Geo::None,
+        taken_at: None,
     };
 }
 
@@ -49,7 +57,7 @@ pub fn upright((width, height): (u32, u32), orientation: u32) -> (u32, u32) {
 
 /// Reads the TIFF structure filling the next `len` bytes, and leaves the
 /// reader past them. What's missing or malformed is as in [`Exif::NONE`]. Only
-/// the directories and the position are read, not the whole structure.
+/// the directories, the position and the date are read, not the whole structure.
 pub fn read_exif<R: Read + Seek>(reader: &mut BufReader<R>, len: u64) -> io::Result<Exif> {
     let mut block = Block::new(reader, len);
     let exif = block.read_tiff()?;
@@ -116,6 +124,7 @@ impl<'a, R: Read + Seek> Block<'a, R> {
         let ifd = self.u32([header[4], header[5], header[6], header[7]]);
 
         let mut orientation = None;
+        let mut exif_ifd = None;
         let mut gps_ifd = None;
         for index in 0..self.entry_count(ifd)? {
             let Some(entry) = self.entry(ifd, index)? else {
@@ -126,10 +135,11 @@ impl<'a, R: Read + Seek> Block<'a, R> {
                 ORIENTATION_TAG => {
                     orientation = Some(self.u16([entry.value[0], entry.value[1]]).into());
                 }
+                EXIF_IFD_TAG => exif_ifd = Some(self.u32(entry.value)),
                 GPS_IFD_TAG => gps_ifd = Some(self.u32(entry.value)),
                 _ => {}
             }
-            if orientation.is_some() && gps_ifd.is_some() {
+            if orientation.is_some() && exif_ifd.is_some() && gps_ifd.is_some() {
                 break;
             }
         }
@@ -137,12 +147,34 @@ impl<'a, R: Read + Seek> Block<'a, R> {
         if let Some(orientation @ 1..=8) = orientation {
             exif.orientation = orientation;
         }
+        // Before the position, which tends to be further into the block.
+        if let Some(exif_ifd) = exif_ifd {
+            exif.taken_at = self.read_taken_at(exif_ifd)?;
+        }
         if let Some(gps_ifd) = gps_ifd
             && let Some(point) = self.read_geo_position(gps_ifd)?
         {
             exif.geo = Geo::At(point);
         }
         Ok(exif)
+    }
+
+    /// The date in the Exif directory at `ifd`.
+    fn read_taken_at(&mut self, ifd: u32) -> io::Result<Option<TakenAt>> {
+        for index in 0..self.entry_count(ifd)? {
+            let Some(entry) = self.entry(ifd, index)? else {
+                break;
+            };
+            if entry.tag != TAKEN_AT_TAG {
+                continue;
+            }
+            if entry.kind != ASCII || (entry.count as usize) < TakenAt::EXIF_LEN {
+                break;
+            }
+            let text = self.read_at(self.u32(entry.value).into())?;
+            return Ok(text.and_then(|text| TakenAt::from_exif(&text)));
+        }
+        Ok(None)
     }
 
     /// The position in the GPS directory at `ifd`. Angles there are unsigned; the
@@ -296,7 +328,7 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
-    use crate::test_support::{GpsTiff, PARIS, paris, tiff};
+    use crate::test_support::{GpsTiff, PARIS, paris, paris_taken_at, tiff};
 
     fn read(data: &[u8], len: u64) -> (Exif, Vec<u8>) {
         let mut reader = BufReader::new(Cursor::new([data, b"NEXT"].concat()));
@@ -368,6 +400,51 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_date_in_both_byte_orders() {
+        for little_endian in [false, true] {
+            let data = GpsTiff {
+                little_endian,
+                ..PARIS
+            }
+            .build();
+            assert_eq!(read_all(&data).taken_at, paris_taken_at());
+        }
+    }
+
+    #[test]
+    fn a_missing_or_malformed_date_keeps_the_rest() {
+        assert_eq!(read_all(&tiff(6)).taken_at, None);
+
+        let blank = GpsTiff {
+            taken_at: b"    :  :     :  :  ",
+            ..PARIS
+        }
+        .build();
+        // The Exif directory's offset, in the second entry.
+        let mut far = PARIS.build();
+        far[30..34].copy_from_slice(&u32::MAX.to_be_bytes());
+        // The date's type, in the only entry of the Exif directory.
+        let mut not_text = PARIS.build();
+        not_text[54..56].copy_from_slice(&RATIONAL.to_be_bytes());
+        for broken in [blank, far, not_text] {
+            let exif = read_all(&broken);
+            assert_eq!(
+                (exif.orientation, exif.geo, exif.taken_at),
+                (6, paris(), None)
+            );
+        }
+    }
+
+    #[test]
+    fn the_edit_date_is_not_the_capture_date() {
+        let mut data = b"MM\0*\0\0\0\x08\0\x01".to_vec();
+        data.extend([0x01, 0x32, 0, 2, 0, 0, 0, 20, 0, 0, 0, 26]);
+        data.extend([0; 4]);
+        data.extend(b"2024:05:01 12:30:00\0");
+        assert_eq!(read_all(&data).taken_at, None);
+    }
+
+    #[test]
     fn a_malformed_position_keeps_the_orientation() {
         let zero_denominator = GpsTiff {
             latitude: [(48, 1), (51, 0), (0, 1)],
@@ -403,9 +480,9 @@ mod tests {
         let exif = read_exif(&mut reader, 1000).unwrap();
         assert_eq!((exif.orientation, exif.geo), (6, Geo::None));
 
-        // The GPS directory's offset, in the second entry.
+        // The GPS directory's offset, in the third entry.
         let mut far = data;
-        far[30..34].copy_from_slice(&u32::MAX.to_be_bytes());
+        far[42..46].copy_from_slice(&u32::MAX.to_be_bytes());
         let exif = read_all(&far);
         assert_eq!((exif.orientation, exif.geo), (6, Geo::None));
     }

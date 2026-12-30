@@ -64,6 +64,7 @@ const photo = (
     hdr: "gain_map",
     animated: false,
     geo: "none",
+    takenAt: null,
     ...image,
   },
 });

@@ -17,6 +17,7 @@ mod png;
 mod pq;
 pub mod preview;
 mod probe;
+mod taken_at;
 #[cfg(test)]
 mod test_support;
 mod webp;
@@ -26,3 +27,4 @@ pub use country::preload_countries;
 pub use geo::{Geo, GeoPoint};
 pub use metadata::{Hdr, ImageMetadata};
 pub use probe::{Probe, is_image_path, probe_file, probe_reader};
+pub use taken_at::TakenAt;

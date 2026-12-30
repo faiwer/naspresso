@@ -79,6 +79,7 @@ const image = (width: number, animated = false): StorageFile["image"] => ({
   hdr: "none",
   animated,
   geo: "none",
+  takenAt: null,
 });
 
 const file: StorageFile = {
